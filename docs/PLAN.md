@@ -67,7 +67,7 @@ Allowance contract (BNB, public)  --capped release-->  Agent's wallet
 
 | Part | What it does |
 | --- | --- |
-| `contracts/` | Allowance contract: holds the money, releases at most a set amount per period to the agent, owner can pause and withdraw at any time |
+| `contracts/` | Allowance contract: holds the money, releases at most a set amount in any rolling window to the agent, with an optional end date. The owner can pause and withdraw at any time |
 | `core/` | Schedules, decisions and scam checks. No network access, so every rule is testable |
 | `agent/` | Finds what is due, checks it, pays it, retries safely |
 | `anoma/` | Our client for AnomaPay's backend and indexer; SDK v2 ships none |
