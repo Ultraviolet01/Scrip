@@ -199,7 +199,7 @@ test("after a failure, payments are retried one by one and not at once", async (
   s.clock.now += 14 * 60_000;
   assert.deepEqual((await s.live()).decisions.map((d) => d.action), ["wait", "wait"]);
   s.clock.now += 2 * 60_000;
-  for (let i = 0; i < 4; i++) assert.deepEqual((await s.live(2)).concerns, [], "waiting for change is not a problem to report");
+  for (let i = 0; i < 5; i++, s.clock.now += 60_000) assert.deepEqual((await s.live()).concerns, [], "waiting for change is not a problem to report");
   assert.deepEqual(s.vault.load().journal.map((t) => [t.items.length, t.status]), [[2, "failed"], [1, "settled"], [1, "settled"]]);
   assert.deepEqual(await s.gained(), [$(100), $(50)]);
 });
