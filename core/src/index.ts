@@ -1,4 +1,5 @@
 export * from "./types.ts";
+export * from "./address.ts";
 export * from "./dates.ts";
 export * from "./schedule.ts";
 export * from "./journal.ts";

@@ -48,29 +48,39 @@ export interface WarningInput {
   policy: Policy;
 }
 
-export function warnings({ schedule, payee, payees, schedules, journal, policy }: WarningInput): string[] {
-  const out: string[] = [];
+/** One thing looked at, in words that are true when it found nothing. */
+export interface Check {
+  name: string;
+  problems: string[];
+  /** A problem here is a common sign of fraud, not just something to know. */
+  serious: boolean;
+}
+
+export function checks({ schedule, payee, payees, schedules, journal, policy }: WarningInput): Check[] {
+  const out: Check[] = [];
+  const check = (name: string, serious: boolean, ...problems: (string | false)[]) => void out.push({ name, problems: problems.filter((p) => p !== false), serious });
   const history = paidTo(journal, payee.id);
   const last = history.at(-1);
-  if (!last) out.push("first payment to this payee");
-  else if (last.address !== payee.address) out.push("this payee's address changed since the last payment; confirm it with them another way");
+  const moved = last !== undefined && last.address !== payee.address;
+  check("Paid before at this address", moved,
+    !last && "first payment to this payee",
+    moved && "this payee's address changed since the last payment; confirm it with them another way");
 
-  for (const other of payees) {
-    if (other.id === payee.id) continue;
-    if (other.address === payee.address) out.push(`same address as ${printable(other.name)}`);
-    else if (looksLike(payee.name, other.name)) out.push(`name looks like ${printable(other.name)}, but the address is different`);
-  }
+  check("No other payee with this address or a similar name", true,
+    ...payees.filter((o) => o.id !== payee.id).map((o) =>
+      o.address === payee.address ? `same address as ${printable(o.name)}` : looksLike(payee.name, o.name) && `name looks like ${printable(o.name)}, but the address is different`));
 
-  if (steersReviewer(`${payee.name}. ${schedule.label}. ${schedule.memo ?? ""}`)) out.push("the invoice text tries to influence whoever checks it");
+  check("The invoice text only describes the bill", true, steersReviewer(`${payee.name}. ${schedule.label}. ${schedule.memo ?? ""}`) && "the invoice text tries to influence whoever checks it");
 
   const recent = history.filter((i) => i.scheduleId !== schedule.id).slice(-3);
-  if (recent.length === 3 && schedule.amount * 300n > recent.reduce((s, i) => s + i.amount, 0n) * 125n) {
-    out.push("more than 25% above this payee's last 3 payments");
+  if (recent.length === 3) {
+    check("In line with this payee's last 3 payments", false, schedule.amount * 300n > recent.reduce((s, i) => s + i.amount, 0n) * 125n && "more than 25% above this payee's last 3 payments");
   }
 
-  if (schedules.some((s) => s.id !== schedule.id && !s.cancelled && s.payeeId === payee.id && s.amount === schedule.amount && s.token === schedule.token)) {
-    out.push("same payee and amount as another payment on your list; it may be a duplicate");
-  }
-  if (schedule.amount > policy.perPaymentCap) out.push("over your per-payment limit, so each payment will ask you");
+  check("Not a duplicate of another payment", false,
+    schedules.some((s) => s.id !== schedule.id && !s.cancelled && s.payeeId === payee.id && s.amount === schedule.amount && s.token === schedule.token) && "same payee and amount as another payment on your list; it may be a duplicate");
+  check("Inside your per-payment limit", false, schedule.amount > policy.perPaymentCap && (schedule.repeat === "once" ? "over your per-payment limit" : "over your per-payment limit, so each payment will ask you"));
   return out;
 }
+
+export const warnings = (x: WarningInput): string[] => checks(x).flatMap((c) => c.problems);

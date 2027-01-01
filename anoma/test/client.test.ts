@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, test } from "node:test";
 import { extractUserPublicKeys, createUserKeyring } from "@anomaorg/anoma-app-sdk";
-import type { Item, Token } from "@scrip/core";
+import { isPayAddress as checkedWithoutSdk, payAddress, PAY_KEYS_BYTES, type Item, type Token } from "@scrip/core";
 import { bytesToHex } from "viem";
 import { generatePrivateKey, privateKeyToAccount } from "viem/accounts";
 import { BNB, buildDeposit, Indexer, isPayAddress, NO_ANSWER_MS, NotEnough, pickNotes, ServiceError, TOO_SLOW_MS, type Note, type Wallet } from "../src/index.ts";
@@ -317,4 +317,18 @@ test("through an unreliable service, everyone is paid exactly once", async () =>
     assert.deepEqual(open(), [], `run ${run}`);
   }
   assert.ok(failures > 50 && refusedDuplicates > 20, `too easy: ${failures} failures, ${refusedDuplicates} refused duplicates`);
+});
+
+test("the dashboard's own Pay Address check agrees with the SDK's", async () => {
+  assert.ok(checkedWithoutSdk(ana.payAddress));
+  const cases = ["", "1", ana.payAddress.slice(1), `${ana.payAddress}1`, `1${ana.payAddress}`, ana.payAddress.replace(/.$/, "0"), ` ${ana.payAddress}`];
+  for (let i = 0; i < 30; i++) {
+    const keys = crypto.getRandomValues(new Uint8Array(PAY_KEYS_BYTES));
+    if (i % 5 === 0) keys.fill(0, 0, i / 5);
+    const good = payAddress(keys);
+    const at = 1 + ((i * 7) % (good.length - 2));
+    cases.push(good, good.slice(0, at) + (good[at] === "a" ? "b" : "a") + good.slice(at + 1), good.slice(0, at) + good[at + 1] + good[at] + good.slice(at + 2));
+  }
+  assert.ok(cases.filter((c) => isPayAddress(c)).length >= 30);
+  for (const c of cases) assert.equal(checkedWithoutSdk(c), isPayAddress(c), c);
 });

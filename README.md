@@ -6,7 +6,7 @@ An entry for the BNB Chain Privacy Hackathon, AnomaPay track. The full plan is i
 
 ## Status
 
-Early. The agent, its rules, the contract that limits it and the AnomaPay client all exist and run from a terminal. There is no dashboard yet. **No real payment has been sent yet**, and nothing is deployed.
+Early. The agent, its rules, the contract that limits it and the AnomaPay client and the dashboard all exist. **No real payment has been sent yet**, and nothing is deployed.
 
 | Part | State |
 | --- | --- |
@@ -14,7 +14,8 @@ Early. The agent, its rules, the contract that limits it and the AnomaPay client
 | Allowance contract (`contracts/`) | Built and tested, not deployed, not audited |
 | AnomaPay client (`anoma/`) | Built and tested against a local stand-in. Not yet tried with the real service, which needs access from Heliax |
 | Agent (`agent/`) | Built and tested. Its BNB side is tested on a local copy of mainnet; its AnomaPay side only on the local stand-in |
-| Dashboard, invoice reading by AI | Not started |
+| Website, dashboard and in-browser demo (`web/`) | Built and tested, not hosted yet |
+| Invoice reading by AI | Not started |
 
 ## Try it
 
@@ -27,6 +28,8 @@ You need Node.js 22.18 or newer.
 5. `npm run test:live -w anoma` checks the client against AnomaPay's real contracts on BNB mainnet. It only reads.
 6. `npm run test:fork -w agent` has the agent draw from the contract and deposit through the real Permit2, on a local copy of BNB mainnet.
 7. `npm run agent -- help` lists the agent's commands.
+
+To see the dashboard with made-up people and money, run `npm run dev -w web` and open `/demo`. It needs no keys and sends nothing anywhere.
 
 ## The allowance contract
 
@@ -56,8 +59,26 @@ Each round, the agent checks what became of earlier payments, decides what is du
 - All its keys come from one secret, and its records are encrypted with it. Keep a backup of the secret. **Never restore an old copy of the records:** it would not know about later payments and could pay them again.
 - The decisions are plain rules, tested one by one. No AI model decides whether money moves.
 
+## The dashboard
+
+`web/` has the website (`/`), a demo that runs the real rules in your browser on made-up data (`/demo`), and the dashboard for your own agent (`/app`).
+
+To run your own, make a secret with `npm run agent -- secret`, then:
+
+```sh
+export SCRIP_SECRET=...        # the same one the agent uses
+export SCRIP_PASSWORD=...      # your choice, 16 characters or more
+npm run web                    # then open http://127.0.0.1:4700/app
+```
+
+- Add people and payments, approve or turn down, change limits, pause everything, see what was paid and when money runs out, and export it all to a spreadsheet.
+- Each approval shows why Scrip asks and what it checked. If something looks like a scam, you must confirm you checked with the payee before you can approve.
+- The dashboard changes the agent's records and never sends money itself. The agent runs separately.
+- It answers only on your own computer unless you set `HOST`. To reach it from elsewhere, put it behind https; it refuses to sign in without it. Whoever has the password can approve payments.
+- It loads nothing from other sites, not even fonts, so no one else learns that you use it.
+
 ## Reused from Keel
 
-Scrip is a new product by the author of [Keel](https://github.com/Ultraviolet01/keel), an AI treasury agent on NEAR. `core/src/steer.ts` (spotting invoice text that tries to influence the checker) is ported from it. The pay, ask or refuse approach, the 25% jump rule and month-end dates follow its ideas and are written anew. Weekly schedules, one-time approval, lookalike names in plain code and the private double-payment guard are new.
+Scrip is a new product by the author of [Keel](https://github.com/Ultraviolet01/keel), an AI treasury agent on NEAR. `core/src/steer.ts` (spotting invoice text that tries to influence the checker) is ported from it. The dashboard follows Keel's design by the same author: its colours, type, page layouts, icons and the ship on the website. The pay, ask or refuse approach, the 25% jump rule and month-end dates follow its ideas and are written anew. Weekly schedules, one-time approval, lookalike names in plain code and the private double-payment guard are new.
 
 Parts of this project are written with an AI coding agent (Claude Code).

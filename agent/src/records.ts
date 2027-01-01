@@ -1,0 +1,103 @@
+// The shape of everything the agent remembers. No disk or network access, so the
+// dashboard's demo can use it in a browser.
+
+import type { Day, Decision, Forecast, Journal, OwnerAnswer, Payee, Policy, Schedule, Token } from "@scrip/core";
+import type { Hex } from "viem";
+
+export interface DepositRecord {
+  id: string;
+  token: Token;
+  amount: bigint;
+  /** Permit2 nonce: once it is used on chain, this deposit landed. */
+  nonce: bigint;
+  /** In seconds. Past it, an unused permit can never land. */
+  deadline: number;
+  /** Nullifier of the private note it creates. */
+  note: Hex;
+  createdAt: number;
+  status: "sent" | "landed" | "expired";
+}
+
+export interface Settings {
+  /** The most to pay AnomaPay for one transfer. */
+  maxFee: bigint;
+  /** Money moves to the private balance in multiples of this, so payroll totals do not show. */
+  roundTo: bigint;
+  /** How many days ahead of a payment its money is moved. */
+  leadDays: number;
+  /** Payments go out at a random time between these UTC hours. */
+  sendFrom: number;
+  sendTo: number;
+}
+
+/** What the last round saw and did, for the owner. */
+export interface Report {
+  at: number;
+  /** False: a preview, nothing was sent. */
+  live: boolean;
+  decisions: Decision[];
+  /** Things that need the owner's attention. */
+  concerns: string[];
+  /** Money that will run out in the next 14 days, by token. */
+  short: { token: Token; on: Day; missing: bigint }[];
+  upcoming: Forecast["upcoming"];
+  /** What the agent could read of your money. A token is missing when it could not be read. */
+  money?: Partial<Record<Token, Money>>;
+  /** BNB in the agent's wallet. */
+  gas?: bigint;
+}
+
+/** Where the money in one token is. */
+export interface Money {
+  /** Private balance, free to spend now. */
+  private: bigint;
+  /** On its way to the private balance. */
+  arriving: bigint;
+  /** In the agent's public wallet. */
+  wallet: bigint;
+  /** In the allowance contract. */
+  contract: bigint;
+  /** What the contract lets the agent take right now. */
+  drawable: bigint;
+  /** A transfer is on its way, so its change is missing from `private` for now. */
+  settling: boolean;
+}
+
+/** Something the owner changed. */
+export interface Change {
+  at: number;
+  text: string;
+}
+
+export interface State {
+  payees: Payee[];
+  schedules: Schedule[];
+  answers: Record<string, OwnerAnswer>;
+  policy: Policy;
+  settings: Settings;
+  journal: Journal;
+  deposits: DepositRecord[];
+  report?: Report;
+  /** The owner's last changes, oldest first. */
+  log?: Change[];
+}
+
+const usd = (n: number) => BigInt(n) * 10n ** 18n;
+
+/** Limits start at zero, so nothing is paid alone until the owner sets them. */
+export const emptyState = (): State => ({
+  payees: [],
+  schedules: [],
+  answers: {},
+  policy: { paused: false, perPaymentCap: 0n, dailyCap: 0n },
+  settings: { maxFee: usd(1), roundTo: usd(50), leadDays: 3, sendFrom: 8, sendTo: 18 },
+  journal: [],
+  deposits: [],
+});
+
+const write = (_: string, v: unknown) => (typeof v === "bigint" ? { $big: v.toString() } : v);
+const read = (_: string, v: any) => (v && typeof v === "object" && typeof v.$big === "string" ? BigInt(v.$big) : v);
+
+/** JSON that keeps whole numbers of any size. */
+export const toJson = (value: unknown): string => JSON.stringify(value, write);
+export const fromJson = (text: string): any => JSON.parse(text, read);

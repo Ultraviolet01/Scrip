@@ -5,7 +5,8 @@ import { createHmac } from "node:crypto";
 import { decideRound, forecast, terms, toDay, type Decision, type Item, type Journal, type Token } from "@scrip/core";
 import { Busy, isPayAddress, NotEnough, Payer, type Backend, type Chain, type Indexer, type Store, type Wallet } from "@scrip/anoma";
 import type { LocalAccount } from "viem";
-import type { Report, State, Vault } from "./state.ts";
+import type { Money, Report, State } from "./records.ts";
+import type { Vault } from "./state.ts";
 import { arriving, settleDeposits, topUp, type TopUp } from "./topup.ts";
 import type { Treasury } from "./treasury.ts";
 
@@ -94,19 +95,23 @@ export class Agent {
     }
 
     const s = vault.load();
-    const short: Report["short"] = [], upcoming: Report["upcoming"] = [];
+    const short: Report["short"] = [], upcoming: Report["upcoming"] = [], money: NonNullable<Report["money"]> = {};
     for (const token of TOKENS) {
-      // While a transfer is in flight its change is missing from the balance, which would look like a shortfall.
-      const inFlight = s.journal.some((t) => (t.status === "sent" || t.status === "prepared") && t.items[0]?.token === token);
-      const funds = free && !inFlight && (await attempt("adding up your money", async () => {
+      const settling = s.journal.some((t) => (t.status === "sent" || t.status === "prepared") && t.items[0]?.token === token);
+      const m = free && (await attempt("adding up your money", async (): Promise<Money> => {
         const coming = (await arriving(top)).filter((d) => d.token === token && d.status === "landed").reduce((n, d) => n + d.amount, 0n);
-        return free![token] + coming + (await treasury.wallet(token)) + (await treasury.held(token));
+        const [wallet, contract, drawable] = await Promise.all([treasury.wallet(token), treasury.held(token), treasury.available(token)]);
+        return { private: free![token], arriving: coming, wallet, contract, drawable, settling };
       }));
-      const f = forecast({ ...s, now: this.#now(), spendable: { USDC: 0n, USDT: 0n, [token]: funds || 0n } }, token);
+      if (m) money[token] = m;
+      const funds = m ? m.private + m.arriving + m.wallet + m.contract : 0n;
+      const f = forecast({ ...s, now: this.#now(), spendable: { USDC: 0n, USDT: 0n, [token]: funds } }, token);
       upcoming.push(...f.upcoming);
-      if (typeof funds === "bigint" && f.short) short.push({ token, ...f.short });
+      // While a transfer is in flight its change is missing from the balance, which would look like a shortfall.
+      if (m && !settling && f.short) short.push({ token, ...f.short });
     }
-    const report: Report = { at: this.#now(), live, decisions, concerns: [...new Set(concerns)], short, upcoming };
+    const gas = await attempt("reading the BNB balance", () => treasury.gas());
+    const report: Report = { at: this.#now(), live, decisions, concerns: [...new Set(concerns)], short, upcoming, money, ...(gas === undefined ? {} : { gas }) };
     vault.update((st) => void (st.report = report));
     return report;
   }
@@ -125,7 +130,10 @@ export class Agent {
     const failed = s.journal.filter((t) => t.status === "failed" && t.items.some((i) => i.ref === d.ref));
     const last = failed.at(-1);
     if (last && this.#now() - last.createdAt < Math.min(FIRST_RETRY_MS * 2 ** (failed.length - 1), LAST_RETRY_MS)) return "the last attempt failed; trying again later";
-    if (!d.ownerApproved && d.due === toDay(this.#now()) && this.#now() < this.sendTime(d.due)) return "goes out later today";
+    // Approved today means now. Approved days ago, it still goes out at the day's hidden time.
+    const at = s.answers[d.ref]?.at;
+    const now = d.ownerApproved && (at === undefined || toDay(at) >= d.due);
+    if (!now && d.due === toDay(this.#now()) && this.#now() < this.sendTime(d.due)) return "goes out later today";
     return undefined;
   }
 

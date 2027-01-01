@@ -88,7 +88,7 @@ export async function setup(start = "2027-01-08") {
   const add = (id: string, payeeId: string, amount: number, repeat: Repeat, start: string, more: object = {}) =>
     vault.update((s) => {
       owner.addSchedule(s, { id, payeeId, label: id, amount: $(amount), token: "USDC", repeat, start, ...more });
-      owner.approve(s, id, owner.review(s, id).terms);
+      owner.approve(s, id, owner.review(s, id).terms, clock.now);
     });
   const held = async (w: Wallet) => (await w.notes(indexer)).reduce((s, n) => s + n.quantity, 0n);
   const gained = async () => [(await held(ana)) - base[0]!, (await held(ben)) - base[1]!];

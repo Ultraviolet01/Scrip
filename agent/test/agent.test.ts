@@ -145,11 +145,11 @@ test("the owner can approve or turn down a single date", async () => {
   const s = await setup();
   await s.fund(2000);
   s.add("big", "ana", 700, "weekly", "2027-01-08");
-  s.add("big2", "ben", 800, "once", "2027-01-08");
+  s.add("big2", "ben", 800, "weekly", "2027-01-08");
   assert.deepEqual((await s.live()).decisions.map((d) => d.action), ["ask", "ask"]);
-  const say = (id: string, ref: string, a: "approve" | "reject") => s.vault.update((st) => owner.answer(st, ref, id, a, owner.review(st, id).terms));
+  const say = (id: string, ref: string, a: "approve" | "reject") => s.vault.update((st) => owner.answer(st, ref, id, a, owner.review(st, id).terms, s.clock.now));
   say("big", "big:2027-01-08", "approve");
-  say("big2", "big2", "reject");
+  say("big2", "big2:2027-01-08", "reject");
   assert.throws(() => say("big", "big:2027-01-09", "approve"), /is not a payment/);
   await s.live(3);
   assert.deepEqual(await s.gained(), [$(700), 0n]);
@@ -286,6 +286,45 @@ test("the owner's changes are checked", async () => {
   s.vault.update((st) => owner.cancel(st, "x"));
   bad((st) => owner.addSchedule(st, x), /never reused/);
   for (const limits of [{ dailyCap: -1n }, { maxFee: 0n }, { leadDays: 15 }, { leadDays: 1.5 }, { sendFrom: 18, sendTo: 18 }, { sendTo: 25 }]) bad((st) => owner.setLimits(st, limits), /./);
+});
+
+test("one yes is enough for a single payment over the limits, and it still keeps to the day's hidden time", async () => {
+  const s = await setup("2027-01-10");
+  await s.fund(2000);
+  await s.add("laptop", "ana", 900, "once", "2027-01-12");
+  await s.live();
+  s.clock.now = at("2027-01-12", 0);
+  assert.equal((await s.live()).decisions[0]!.action, "wait", "approved days ago, so midnight would give the payday away");
+  s.clock.now = s.agent.sendTime("2027-01-12") + 1;
+  await s.live(3);
+  assert.deepEqual(await s.gained(), [$(900), 0n]);
+});
+
+test("a repeating payment over the limit still asks each time", async () => {
+  const s = await setup("2027-01-12");
+  await s.fund(2000);
+  await s.add("rent", "ana", 900, "monthly", "2027-01-12");
+  assert.equal((await s.live()).decisions[0]!.action, "ask");
+});
+
+test("the report says where the money is", async () => {
+  const s = await setup();
+  await s.agent.round({ live: false });
+  await s.fund(40);
+  s.treasury.purse.USDC = $(7);
+  const { money, gas } = await s.agent.round({ live: false });
+  assert.deepEqual(money!.USDC, { private: $(40), arriving: 0n, wallet: $(7), contract: $(100_000), drawable: $(1000), settling: false });
+  assert.equal(gas, 10n ** 18n);
+});
+
+test("the owner's changes leave a line each, and a refused one leaves none", async () => {
+  const s = await setup();
+  const lines = () => s.vault.load().log!.map((l) => l.text);
+  const before = lines().length;
+  await s.add("pay", "ana", 12.5, "weekly", "2027-01-15");
+  s.vault.update((x) => owner.setLimits(x, { perPaymentCap: $(600), leadDays: 3 }));
+  assert.throws(() => s.vault.update((x) => owner.setAmount(x, "pay", 0n)));
+  assert.deepEqual(lines().slice(before), ["Added a payment: Ana Silva, pay, 12.5 USDC", "Approved Ana Silva, pay, 12.5 USDC", "Limit for one payment: 500 changed to 600"]);
 });
 
 test("the command line works end to end without sending anything", () => {

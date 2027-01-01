@@ -10,7 +10,8 @@ import { formatUnits, isAddress, parseUnits } from "viem";
 import { deriveKeys } from "./keys.ts";
 import * as owner from "./owner.ts";
 import { Agent } from "./round.ts";
-import { Vault, type Report, type State } from "./state.ts";
+import type { Report, State } from "./records.ts";
+import { Vault } from "./state.ts";
 import { BnbTreasury } from "./treasury.ts";
 
 const HELP = `Scrip's agent. Nothing is sent without --live.

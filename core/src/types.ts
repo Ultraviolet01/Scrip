@@ -58,4 +58,6 @@ export interface Policy {
 export interface OwnerAnswer {
   answer: "approve" | "reject";
   terms: string;
+  /** When it was given. */
+  at?: number;
 }

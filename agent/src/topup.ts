@@ -4,7 +4,8 @@ import { randomUUID } from "node:crypto";
 import { forecast, terms, toDay, type Token } from "@scrip/core";
 import { buildDeposit, type Backend, type Indexer, type Wallet } from "@scrip/anoma";
 import type { LocalAccount } from "viem";
-import type { DepositRecord, State, Vault } from "./state.ts";
+import type { DepositRecord, State } from "./records.ts";
+import type { Vault } from "./state.ts";
 import { LOW_GAS, type Treasury } from "./treasury.ts";
 
 const PERMIT_SECONDS = 30 * 60;

@@ -6,87 +6,21 @@
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import type { Day, Decision, Forecast, Journal, OwnerAnswer, Payee, Policy, Schedule, Token } from "@scrip/core";
-import type { Hex } from "viem";
-
-export interface DepositRecord {
-  id: string;
-  token: Token;
-  amount: bigint;
-  /** Permit2 nonce: once it is used on chain, this deposit landed. */
-  nonce: bigint;
-  /** In seconds. Past it, an unused permit can never land. */
-  deadline: number;
-  /** Nullifier of the private note it creates. */
-  note: Hex;
-  createdAt: number;
-  status: "sent" | "landed" | "expired";
-}
-
-export interface Settings {
-  /** The most to pay AnomaPay for one transfer. */
-  maxFee: bigint;
-  /** Money moves to the private balance in multiples of this, so payroll totals do not show. */
-  roundTo: bigint;
-  /** How many days ahead of a payment its money is moved. */
-  leadDays: number;
-  /** Payments go out at a random time between these UTC hours. */
-  sendFrom: number;
-  sendTo: number;
-}
-
-/** What the last round saw and did, for the owner. */
-export interface Report {
-  at: number;
-  /** False: a preview, nothing was sent. */
-  live: boolean;
-  decisions: Decision[];
-  /** Things that need the owner's attention. */
-  concerns: string[];
-  /** Money that will run out in the next 14 days, by token. */
-  short: { token: Token; on: Day; missing: bigint }[];
-  upcoming: Forecast["upcoming"];
-}
-
-export interface State {
-  payees: Payee[];
-  schedules: Schedule[];
-  answers: Record<string, OwnerAnswer>;
-  policy: Policy;
-  settings: Settings;
-  journal: Journal;
-  deposits: DepositRecord[];
-  report?: Report;
-}
-
-const usd = (n: number) => BigInt(n) * 10n ** 18n;
-
-/** Limits start at zero, so nothing is paid alone until the owner sets them. */
-export const emptyState = (): State => ({
-  payees: [],
-  schedules: [],
-  answers: {},
-  policy: { paused: false, perPaymentCap: 0n, dailyCap: 0n },
-  settings: { maxFee: usd(1), roundTo: usd(50), leadDays: 3, sendFrom: 8, sendTo: 18 },
-  journal: [],
-  deposits: [],
-});
+import { emptyState, fromJson, toJson, type State } from "./records.ts";
 
 const AAD = Buffer.from("scrip-state-v1");
-const write = (_: string, v: unknown) => (typeof v === "bigint" ? { $big: v.toString() } : v);
-const read = (_: string, v: any) => (v && typeof v === "object" && typeof v.$big === "string" ? BigInt(v.$big) : v);
 
 function seal(key: Uint8Array, state: State): Uint8Array {
   const iv = randomBytes(12);
   const c = createCipheriv("aes-256-gcm", key, iv).setAAD(AAD);
-  const body = Buffer.concat([c.update(JSON.stringify(state, write), "utf8"), c.final()]);
+  const body = Buffer.concat([c.update(toJson(state), "utf8"), c.final()]);
   return Buffer.concat([iv, c.getAuthTag(), body]);
 }
 
 function open(key: Uint8Array, sealed: Uint8Array): State {
   const d = createDecipheriv("aes-256-gcm", key, sealed.subarray(0, 12)).setAAD(AAD).setAuthTag(sealed.subarray(12, 28));
   try {
-    return JSON.parse(Buffer.concat([d.update(sealed.subarray(28)), d.final()]).toString("utf8"), read);
+    return fromJson(Buffer.concat([d.update(sealed.subarray(28)), d.final()]).toString("utf8"));
   } catch {
     throw new Error("the records cannot be read: wrong secret, or the file is damaged");
   }
