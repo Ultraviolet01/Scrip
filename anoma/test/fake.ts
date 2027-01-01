@@ -40,6 +40,8 @@ export class Fake implements Chain {
   /** How many of the newest notes the indexer does not show yet. */
   indexerLag = 0;
   submissions = 0;
+  /** False: the chain still knows which notes are spent, but not by what, as free nodes do after a day or two. */
+  history = true;
   /** Takes the public money of a deposit. False: the chain refuses it. */
   onDeposit: (p: Permit) => boolean = () => true;
   /** Accepted, but not yet on chain. */
@@ -198,6 +200,7 @@ export class Fake implements Chain {
 
   async outcome({ notes, outputs }: { notes: Hex[]; outputs: Hex[] }) {
     if (!notes.every((n) => this.landed.some((t) => t.notes.includes(n)))) return { state: "not-landed" } as const;
+    if (!this.history) return { state: "unclear" } as const;
     const tx = this.landed.find((t) => t.notes.some((n) => notes.includes(n)))!;
     return tx.outputs.some((o) => outputs.includes(o)) ? ({ state: "landed", txHash: tx.hash } as const) : ({ state: "dead" } as const);
   }

@@ -9,6 +9,7 @@ import { DatabaseSync } from "node:sqlite";
 import { emptyState, fromJson, toJson, type State } from "./records.ts";
 
 const AAD = Buffer.from("scrip-state-v1");
+const SQLITE_BUSY = 5;
 
 function seal(key: Uint8Array, state: State): Uint8Array {
   const iv = randomBytes(12);
@@ -65,9 +66,9 @@ export class Vault {
     const db = new DatabaseSync(`${this.#path}.lock`, { timeout: 0 });
     try {
       db.exec("BEGIN EXCLUSIVE");
-    } catch {
+    } catch (e) {
       db.close();
-      throw new Error("another agent is already running on these records");
+      throw (e as { errcode?: number }).errcode === SQLITE_BUSY ? new Error("another agent is already running on these records") : e;
     }
     this.#runner = db;
   }

@@ -61,21 +61,32 @@ export class Wallet {
 
   /** Unspent notes this keyring owns and can spend. */
   async notes(indexer: Indexer): Promise<Note[]> {
+    const mine = await this.#received(indexer);
+    const spent = await indexer.spent(mine.map((n) => n.nullifier));
+    return mine.filter((n) => !spent.has(n.nullifier));
+  }
+
+  /** The transaction that gave this keyring one of these notes, by their tags. A transfer's own change proves that it landed. */
+  async arrival(outputs: Hex[], indexer: Indexer): Promise<Hex | undefined> {
+    return (await this.#received(indexer)).find((n) => outputs.includes(n.tag))?.txHash;
+  }
+
+  /** Every note this keyring was ever sent, spent or not. */
+  async #received(indexer: Indexer): Promise<(Note & { tag: Hex; txHash: Hex })[]> {
     const encrypted = await indexer.notes(this.keyring);
     const opened = await deserializeResourcesPayload(
       this.keyring.encryptionKeyPair.privateKey,
       encrypted.map((n) => ({ payload: n.payload, transactionHash: n.txHash, transactionTimestamp: 0, chainId: BNB.chainId })),
     );
     const key = new NullifierKey(this.keyring.nullifierKeyPair.nk);
-    const mine = new Map<Hex, Note>();
-    for (const { encoded, resource, forwarder, erc20TokenAddress } of opened) {
+    const mine = new Map<Hex, Note & { tag: Hex; txHash: Hex }>();
+    for (const { encoded, resource, forwarder, erc20TokenAddress, transactionHash } of opened) {
       const token = (Object.keys(BNB.tokens) as Token[]).find((t) => isAddressEqual(BNB.tokens[t], erc20TokenAddress));
       if (!token || !isAddressEqual(forwarder, BNB.forwarder) || !this.#owns(encoded, token)) continue;
       const nullifier = tag(resource.nullifier(key));
-      mine.set(nullifier, { nullifier, token, quantity: encoded.quantity, resource: encoded });
+      mine.set(nullifier, { nullifier, token, quantity: encoded.quantity, resource: encoded, tag: tag(resource.commitment()), txHash: transactionHash as Hex });
     }
-    const spent = await indexer.spent([...mine.keys()]);
-    return [...mine.values()].filter((n) => !spent.has(n.nullifier));
+    return [...mine.values()];
   }
 
   /** Anyone can send any bytes here, so a note counts only if its contents match our keys and the token it claims. */

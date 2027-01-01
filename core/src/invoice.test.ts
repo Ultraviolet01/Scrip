@@ -190,12 +190,12 @@ test("a picture is never said to be checked", () => {
 });
 
 test("long and hostile text is read quickly", () => {
-  const start = performance.now();
+  const start = process.cpuUsage(); // not the clock: a busy computer is no fault of ours
   for (const s of ["1,".repeat(20_000), "A".repeat(40_000), "total due ".repeat(4000), `${"z".repeat(40)} `.repeat(1500), "1 ".repeat(20_000), "$".repeat(30_000), "invoice ".repeat(5000), "due\n".repeat(8000)]) {
     const d = readInvoice(s);
     fillIn(d, s, [ana, north], TODAY);
     maskPayAddresses(s);
   }
-  const ms = performance.now() - start;
+  const used = process.cpuUsage(start), ms = (used.user + used.system) / 1000;
   assert.ok(ms < 4000, `${Math.round(ms)} ms`);
 });

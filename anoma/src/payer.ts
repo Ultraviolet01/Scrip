@@ -125,7 +125,7 @@ export class Payer {
   /** Brings the journal up to date with the chain. Returns what the owner should know. */
   settle(): Promise<string[]> {
     return this.#alone(async () => {
-      const { store, chain, backend } = this.#o;
+      const { store, chain, backend, wallet, indexer } = this.#o;
       const concerns: string[] = [];
       for (const { id } of unresolved(await store.load())) {
         let journal = await store.load();
@@ -133,9 +133,14 @@ export class Payer {
         if (!t) continue; // settled meanwhile, through a transfer that shares its note
         const inFlight = t.status !== "failed";
         const reply = inFlight && t.requestId ? await backend.status(t.requestId).catch(() => undefined) : undefined;
-        const outcome = await chain
+        let outcome = await chain
           .outcome({ notes: t.notes as Hex[], outputs: t.outputs as Hex[], since: t.createdAt, ...(reply?.txHash ? { txHash: reply.txHash } : {}) })
           .catch(() => undefined);
+        if (outcome?.state === "unclear") {
+          // Nodes forget what spent a note after a day or two. Our own change still tells.
+          const txHash = await wallet.arrival(t.outputs as Hex[], indexer).catch(() => undefined);
+          if (txHash) outcome = { state: "landed", txHash };
+        }
         const age = this.#now() - t.createdAt;
 
         if (outcome?.state === "landed") journal = markSettled(journal, id, outcome.txHash);

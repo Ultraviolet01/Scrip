@@ -248,7 +248,7 @@ function history(s: State, name: (id: string) => string, scheduleOf: Map<string,
     }
   }
   for (const d of s.deposits) {
-    const detail = { sent: "Waiting for BNB Chain to confirm", landed: "Moved ahead of time, in a round amount", expired: "It did not go through, and no money moved" }[d.status];
+    const detail = { sent: "Waiting for BNB Chain to confirm", landed: d.amount % s.settings.roundTo ? "Moved ahead of time. It was all there was" : "Moved ahead of time, in a round amount", expired: "It did not go through, and no money moved" }[d.status];
     rows.push({ key: d.id, at: d.createdAt, kind: d.status === "expired" ? "failed" : d.status === "sent" ? "sending" : "deposit", what: "Moved to the private balance", detail, amount: d.amount, token: d.token });
   }
   (s.log ?? []).forEach((l: Change, i) => {

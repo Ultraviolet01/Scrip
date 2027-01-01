@@ -121,8 +121,7 @@ export class Demo {
     const missing = ahead.total + fees - this.#private;
     if (missing > 0n && !s.policy.paused) {
       const want = ((missing + s.settings.roundTo - 1n) / s.settings.roundTo) * s.settings.roundTo;
-      const have = (this.#contract / s.settings.roundTo) * s.settings.roundTo;
-      const amount = want < have ? want : have;
+      const amount = want < this.#contract ? want : this.#contract;
       if (amount > 0n) {
         this.#contract -= amount;
         s.deposits.push({ id: `deposit-${++this.#count}`, token: "USDC", amount, nonce: 0n, deadline: 0, note: "0x", createdAt: this.#now, status: "sent" });

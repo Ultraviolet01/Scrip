@@ -102,7 +102,7 @@ Scrip is a new product. The README will list what came from [Keel](https://githu
 | **5 Jan** | **Decision: is there access?** | |
 | 6 to 8 Jan | First real private payment on mainnet, a few dollars. Then a repeat of it | Yes |
 | 9 to 11 Jan | Hosting (the dashboard, approvals, invoice reading and alerts were built on 1 Jan) | No |
-| 12 to 13 Jan | Failure tests: crash mid-payment, late runs, low balance. Fixes | Yes |
+| 12 to 13 Jan | The failure tests again, on the real service (built and passed on 1 Jan against the local stand-in: crash mid-payment, late runs, outages, low balance). Fixes | Yes |
 | 14 Jan | Video, X post, README, submit | No |
 | 15 Jan | Spare day | |
 

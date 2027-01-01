@@ -26,7 +26,7 @@ after(() => {
   fake.stop();
   rmSync(dir, { recursive: true });
 });
-afterEach(() => Object.assign(fake, { mode: "ok", settings: {}, indexerStatus: 200, indexerLag: 0, held: [], onDeposit: () => true }));
+afterEach(() => Object.assign(fake, { mode: "ok", settings: {}, indexerStatus: 200, indexerLag: 0, history: true, held: [], onDeposit: () => true }));
 
 /** The public side, with the same rules as the real contracts. */
 export class FakeTreasury implements Treasury {
@@ -39,27 +39,34 @@ export class FakeTreasury implements Treasury {
   used = new Set<bigint>();
   approved = false;
   waiting = false;
+  /** BNB Chain does not answer. */
+  down = false;
   now: () => number;
   constructor(now: () => number) {
     this.now = now;
   }
   async available(t: Token) {
+    this.#reach();
     const left = this.cap - this.draws.filter((d) => d.token === t && this.now() - d.at < this.window).reduce((s, d) => s + d.amount, 0n);
     return left < this.contract[t] ? left : this.contract[t];
   }
-  held = async (t: Token) => this.contract[t];
-  wallet = async (t: Token) => this.purse[t];
+  #reach() {
+    if (this.down) throw new Error("BNB Chain: no answer");
+  }
+  held = async (t: Token) => (this.#reach(), this.contract[t]);
+  wallet = async (t: Token) => (this.#reach(), this.purse[t]);
   bnb = 10n ** 18n;
-  gas = async () => this.bnb;
-  busy = async () => this.waiting;
+  gas = async () => (this.#reach(), this.bnb);
+  busy = async () => (this.#reach(), this.waiting);
   async draw(token: Token, amount: bigint) {
     if (amount > (await this.available(token))) throw new Error("OverLimit");
+    if (!this.bnb) throw new Error("insufficient funds for gas");
     this.draws.push({ token, amount, at: this.now() });
     this.contract[token] -= amount;
     this.purse[token] += amount;
   }
   allowPermit2 = async () => void (this.approved = true);
-  permit = async (nonce: bigint) => ({ used: this.used.has(nonce), asOf: Math.floor(this.now() / 1000) });
+  permit = async (nonce: bigint) => (this.#reach(), { used: this.used.has(nonce), asOf: Math.floor(this.now() / 1000) });
   onDeposit = (p: { nonce: bigint; amount: bigint; deadline: number; token: string }) => {
     const token: Token = p.token.toLowerCase().startsWith("0x8ac7") ? "USDC" : "USDT";
     if (!this.approved || this.used.has(p.nonce) || p.deadline * 1000 < this.now() || this.purse[token] < p.amount) return false;
@@ -70,16 +77,17 @@ export class FakeTreasury implements Treasury {
   };
 }
 
-export async function setup(start = "2027-01-08") {
+export async function setup(start = "2027-01-08", on = fake) {
   const clock = { now: at(start) };
-  const keys = deriveKeys(Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex"));
+  const secret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
+  const keys = deriveKeys(secret);
   const wallet = await Wallet.open(keys.keyring());
   const path = join(dir, `${++files}.db`);
   const vault = new Vault(path, keys.state);
   const treasury = new FakeTreasury(() => clock.now);
-  fake.onDeposit = treasury.onDeposit;
-  const indexer = new Indexer({ url: fake.url });
-  const agent = new Agent({ vault, wallet, treasury, indexer, backend: new Backend({ url: fake.url }), chain: fake, account: keys.account, timingKey: keys.timing, now: () => clock.now });
+  on.onDeposit = treasury.onDeposit;
+  const indexer = new Indexer({ url: on.url });
+  const agent = new Agent({ vault, wallet, treasury, indexer, backend: new Backend({ url: on.url }), chain: on, account: keys.account, timingKey: keys.timing, now: () => clock.now });
   vault.update((s) => {
     owner.setLimits(s, { perPaymentCap: $(500), dailyCap: $(1000) });
     owner.savePayee(s, { id: "ana", name: "Ana Silva", address: ana.payAddress });
@@ -99,5 +107,5 @@ export async function setup(start = "2027-01-08") {
     for (let i = 1; i < steps; i++) { clock.now += ms; r = await agent.round({ live: true }); }
     return r;
   };
-  return { clock, keys, path, wallet, vault, treasury, agent, add, gained, live, fund: (n: number) => fake.fund(extractUserPublicKeys(wallet.keyring), "USDC", $(n)) };
+  return { clock, secret, keys, path, wallet, vault, treasury, agent, add, gained, live, fund: (n: number) => on.fund(extractUserPublicKeys(wallet.keyring), "USDC", $(n)) };
 }

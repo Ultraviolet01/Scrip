@@ -26,6 +26,8 @@ test("with crashes and an unreliable service, everyone is paid every date exactl
     }) as typeof s.vault.update;
     for (let day = "2027-01-07"; day <= "2027-02-05" && !(day > "2027-01-27" && allPaid(s)); day = addDays(day, 1)) {
       trouble = day <= "2027-01-27";
+      // Every other run has plenty of private money, in ever new notes: being short would hide an agent that pays twice.
+      if (run % 2 && random(2) === 0) await s.fund(60 + random(200));
       for (const hour of [2, 9, 13, 18, 19, 20, 22]) {
         s.clock.now = at(day, hour);
         fake.mode = trouble ? (["ok", "ok", "ok", "hold", "fail", "drop-after", "drop-before", "refuse"] as const)[random(8)]! : "ok";

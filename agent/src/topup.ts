@@ -11,6 +11,8 @@ import { LOW_GAS, type Treasury } from "./treasury.ts";
 const PERMIT_SECONDS = 30 * 60;
 /** A deposit that is on chain should show up in the private balance well within this. */
 const ARRIVAL_MS = 60 * 60_000;
+/** Less than this is not worth a transaction. Otherwise anyone could keep the agent busy by sending it dust. */
+const CRUMBS = 10n ** 18n;
 
 export interface TopUp {
   vault: Vault;
@@ -70,7 +72,8 @@ export async function topUp(x: TopUp, free: Record<Token, bigint>, concerns: str
     if (missing <= 0n) continue;
 
     const { roundTo } = s.settings;
-    const want = ((missing + roundTo - 1n) / roundTo) * roundTo;
+    const round = (n: bigint) => ((n + roundTo - 1n) / roundTo) * roundTo;
+    const want = round(missing);
     if (await treasury.busy()) {
       concerns.push("an earlier BNB Chain transaction is still waiting, so no money is moved yet");
       break;
@@ -79,16 +82,17 @@ export async function topUp(x: TopUp, free: Record<Token, bigint>, concerns: str
     let have = await treasury.wallet(token);
     if (have < want) {
       const left = await treasury.available(token);
-      const gap = ((want - have + roundTo - 1n) / roundTo) * roundTo;
-      const draw = gap < left ? gap : (left / roundTo) * roundTo;
-      if (draw > 0n) {
+      const gap = round(want - have);
+      // Round amounts hide the real total. When there is less left than that, all of it goes: how much is left is public anyway.
+      const draw = gap < left ? gap : left;
+      if (draw >= CRUMBS) {
         await treasury.draw(token, draw);
         have += draw;
       }
     }
-    const amount = have < want ? (have / roundTo) * roundTo : want;
+    const amount = have < want ? have : want;
     if (amount < missing) concerns.push(`${CONCERNS.allowance} the ${token} payments due by ${toDay(now() + s.settings.leadDays * 86_400_000)}`);
-    if (amount === 0n) continue;
+    if (amount < CRUMBS) continue;
 
     await treasury.allowPermit2(token, amount);
     const id = randomUUID();

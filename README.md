@@ -25,7 +25,7 @@ You need Node.js 22.18 or newer.
 
 1. `npm install`
 2. `npm run demo` prints a month of decisions on made-up data: weekly pay, a failed payment retried safely, a lookalike payee held back, and a shortfall seen 13 days ahead.
-3. `npm test` runs all the tests. The first run downloads the Solidity compiler. One test simulates 2,000 runs on an unreliable network and checks that no payment is ever made twice.
+3. `npm test` runs all the tests. The first run downloads the Solidity compiler. One test simulates 2,000 runs on an unreliable network and checks that no payment is ever made twice. Another runs the agent as a real program and kills it without warning at every step of a payday, more than 60 in all, then checks that everyone was paid exactly once.
 4. `npm run test:fork -w contracts` tries the contract on a local copy of BNB mainnet with the real USDC and USDT. It sends nothing to the network.
 5. `npm run test:live -w anoma` checks the client against AnomaPay's real contracts on BNB mainnet. It only reads.
 6. `npm run test:fork -w agent` has the agent draw from the contract and deposit through the real Permit2, on a local copy of BNB mainnet.
@@ -56,7 +56,7 @@ Each round, the agent checks what became of earlier payments, decides what is du
 
 - **Nothing is sent without `--live`.** Without it, `run` only shows what it would do. Limits start at zero, so it pays nothing alone until you set them.
 - You approve a repeating payment once. A new amount or address needs a new approval. Pause, skip, block and cancel work until the moment of sending.
-- Money is moved in round amounts, ahead of time, and payments go out at a different hidden time each day, so payroll totals and paydays do not show on chain.
+- Money is moved in round amounts while there is enough, ahead of time, and payments go out at a different hidden time each day, so payroll totals and paydays do not show on chain.
 - It warns you when money will run out in the next 14 days, or when the allowance is too small.
 - All its keys come from one secret, and its records are encrypted with it. Keep a backup of the secret. **Never restore an old copy of the records:** it would not know about later payments and could pay them again.
 - The decisions are plain rules, tested one by one. No AI model decides whether money moves.

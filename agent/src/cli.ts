@@ -2,13 +2,13 @@
 // The agent and the owner's controls, from a terminal. `npm run agent -- help`
 
 import { randomBytes } from "node:crypto";
-import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
 import { Backend, BnbChain, Indexer, startSdk, Wallet, type Service } from "@scrip/anoma";
 import { printable, toDay, type Repeat, type Token } from "@scrip/core";
 import { formatUnits, isAddress, parseUnits } from "viem";
 import { openAlerts } from "./alerts.ts";
 import { deriveKeys } from "./keys.ts";
+import { keepGoing } from "./loop.ts";
 import * as owner from "./owner.ts";
 import { Agent } from "./round.ts";
 import type { Report, State } from "./records.ts";
@@ -176,15 +176,15 @@ async function run(vault: Vault, keys: ReturnType<typeof deriveKeys>, live: bool
   }
   const quit = new AbortController();
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => quit.abort());
-  while (!quit.signal.aborted) {
+  vault.load(); // a wrong secret stops it here
+  await keepGoing(quit.signal, async () => {
     const r = await agent.round({ live });
     // Logs may be kept by whoever hosts this, so they hold counts only. `status` has the details.
     const count = (action: string) => r.decisions.filter((d) => d.action === action).length;
     console.log(`${new Date(r.at).toISOString()} ${live ? "live" : "preview"}: ${count("pay")} to pay, ${count("ask")} to ask you, ${r.concerns.length} notes`);
     await alert();
-    const busy = vault.load().journal.some((t) => t.status === "sent");
-    await sleep(busy ? 60_000 : 5 * 60_000, undefined, { signal: quit.signal }).catch(() => {});
-  }
+    return vault.load().journal.some((t) => t.status === "sent") ? 60_000 : 5 * 60_000;
+  });
 }
 
 main().catch((e) => {

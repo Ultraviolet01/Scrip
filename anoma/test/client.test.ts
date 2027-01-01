@@ -240,6 +240,7 @@ test("a chain that cannot be asked, or cannot tell, leaves the payment open and 
   const s = await setup(fake, { chain: { outcome: () => answer() } });
   await s.payer.balance();
   await fake.fund(s.keys, "USDC", $(50));
+  fake.mode = "hold"; // no change to be seen either
   await s.payer.pay([item("x", ana, 10)]);
   s.clock.now += TOO_SLOW_MS * 2;
   assert.match((await s.payer.settle())[0]!, /could not be confirmed/);
