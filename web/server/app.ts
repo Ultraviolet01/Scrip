@@ -11,6 +11,8 @@ import { toJson } from "@scrip/agent/records";
 import { act } from "../src/model/act.ts";
 import { checkReadRequest, MAX_FILE } from "../src/model/read.ts";
 import { view, type Addresses } from "../src/model/view.ts";
+import { TelegramError } from "@scrip/agent";
+import type { AlertDesk } from "./alerts.ts";
 import { ReadError, type Reader } from "./claude.ts";
 
 export const MIN_PASSWORD = 16;
@@ -47,13 +49,14 @@ export interface AppOptions {
   dist: string;
   /** Has Claude read an invoice. Without it, that is not offered. */
   reader?: Reader;
+  alerts?: AlertDesk;
   now?: () => number;
   guessMs?: number;
 }
 
 const isLocal = (host: string | undefined) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host ?? "");
 
-export function createApp({ vault, password, addresses, dist, reader, now = Date.now, guessMs = GUESS_MS }: AppOptions): Server {
+export function createApp({ vault, password, addresses, dist, reader, alerts, now = Date.now, guessMs = GUESS_MS }: AppOptions): Server {
   if (password.length < MIN_PASSWORD) throw new Error(`the dashboard password must be at least ${MIN_PASSWORD} characters`);
   const salt = randomBytes(16);
   const hash = (p: string) => promisify(scrypt)(p, salt, 32) as Promise<Buffer>;
@@ -142,6 +145,23 @@ export function createApp({ vault, password, addresses, dist, reader, now = Date
         return send(res, 200, await reader(checked));
       } catch (e) {
         if (e instanceof ReadError) throw new Refused(502, e.message);
+        if (e instanceof Error && e.constructor === Error) throw new Refused(400, e.message);
+        throw e;
+      }
+    }
+    if (path === "/api/alerts" && req.method === "POST") {
+      if (!alerts) throw new Refused(404, "alerts are not set up on this server");
+      const request = (await body(req)) as { do?: unknown; token?: unknown } | null;
+      try {
+        switch (request?.do) {
+          case "connect": return send(res, 200, await alerts.connect(typeof request.token === "string" ? request.token : ""));
+          case "check": return send(res, 200, { on: await alerts.check() });
+          case "test": return send(res, 200, (await alerts.test(), { ok: true }));
+          case "off": return send(res, 200, (alerts.off(), { ok: true }));
+          default: throw new Refused(400, "unknown request");
+        }
+      } catch (e) {
+        if (e instanceof TelegramError) throw new Refused(502, e.message);
         if (e instanceof Error && e.constructor === Error) throw new Refused(400, e.message);
         throw e;
       }

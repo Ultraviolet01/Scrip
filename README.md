@@ -15,6 +15,7 @@ Early. The agent, its rules, the contract that limits it, the AnomaPay client an
 | AnomaPay client (`anoma/`) | Built and tested against a local stand-in. Not yet tried with the real service, which needs access from Heliax |
 | Agent (`agent/`) | Built and tested. Its BNB side is tested on a local copy of mainnet; its AnomaPay side only on the local stand-in |
 | Website, dashboard and in-browser demo (`web/`) | Built and tested, not hosted yet |
+| Alerts on your phone, through Telegram | Built and tested against a local stand-in. Not yet tried with the real service |
 | Invoice reading in the browser | Built and tested |
 | Invoice reading by Claude, for photos and scans (optional) | Built and tested against a local stand-in. Not yet tried with the real service |
 
@@ -78,6 +79,16 @@ npm run web                    # then open http://127.0.0.1:4700/app
 - It answers only on your own computer unless you set `HOST`. To reach it from elsewhere, put it behind https; it refuses to sign in without it. Whoever has the password can approve payments.
 - It loads nothing from other sites, not even fonts, so no one else learns that you use it.
 
+### Alerts
+
+Scrip can write to you on Telegram when it needs you: a payment waits for your approval, keeps failing or is late, money is running low, the allowance is too small, or it cannot read your balances. To turn it on, make a bot with Telegram's @BotFather and paste its token under **Rules**.
+
+- **No message says who is paid, how much or for what,** because Telegram can read what bots send. It does learn that you use Scrip and when Scrip needs you.
+- You hear about an approval the day before it is due. An open problem is repeated once a day, and messages only come in your sending hours.
+- A payment that fails once or twice is retried without bothering you. After the third time you hear about it.
+- If the agent stops, the dashboard's server tells you after about 45 minutes, so that one alert needs the server running. If the whole computer is off, no alert can come.
+- The bot's token is kept encrypted with the other records and is never shown again.
+
 ### Invoices
 
 In **New payment**, choose an invoice and Scrip fills in the form. You check it, and it waits for your approval like any other payment. In the demo you can try an ordinary invoice and one with a trick.
@@ -97,6 +108,6 @@ In **New payment**, choose an invoice and Scrip fills in the form. You check it,
 
 ## Reused from Keel
 
-Scrip is a new product by the author of [Keel](https://github.com/Ultraviolet01/keel), an AI treasury agent on NEAR. `core/src/steer.ts` (spotting invoice text that tries to influence the checker) is ported from it. The dashboard follows Keel's design by the same author: its colours, type, page layouts, icons and the ship on the website. Having an AI only fill in the form is Keel's idea too; reading invoices without one is new. The pay, ask or refuse approach, the 25% jump rule and month-end dates follow its ideas and are written anew. Weekly schedules, one-time approval, lookalike names in plain code and the private double-payment guard are new.
+Scrip is a new product by the author of [Keel](https://github.com/Ultraviolet01/keel), an AI treasury agent on NEAR. `core/src/steer.ts` (spotting invoice text that tries to influence the checker) is ported from it. The dashboard follows Keel's design by the same author: its colours, type, page layouts, icons and the ship on the website. Telling the owner what needs them follows Keel's email alerts and is written anew. Having an AI only fill in the form is Keel's idea too; reading invoices without one is new. The pay, ask or refuse approach, the 25% jump rule and month-end dates follow its ideas and are written anew. Weekly schedules, one-time approval, lookalike names in plain code and the private double-payment guard are new.
 
 Parts of this project are written with an AI coding agent (Claude Code).

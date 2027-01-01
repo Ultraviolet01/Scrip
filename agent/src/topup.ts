@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { forecast, terms, toDay, type Token } from "@scrip/core";
 import { buildDeposit, type Backend, type Indexer, type Wallet } from "@scrip/anoma";
 import type { LocalAccount } from "viem";
-import type { DepositRecord, State } from "./records.ts";
+import { CONCERNS, type DepositRecord, type State } from "./records.ts";
 import type { Vault } from "./state.ts";
 import { LOW_GAS, type Treasury } from "./treasury.ts";
 
@@ -75,7 +75,7 @@ export async function topUp(x: TopUp, free: Record<Token, bigint>, concerns: str
       concerns.push("an earlier BNB Chain transaction is still waiting, so no money is moved yet");
       break;
     }
-    if ((await treasury.gas()) < LOW_GAS) concerns.push("the agent's wallet is low on BNB for network fees");
+    if ((await treasury.gas()) < LOW_GAS) concerns.push(`${CONCERNS.gas} for network fees`);
     let have = await treasury.wallet(token);
     if (have < want) {
       const left = await treasury.available(token);
@@ -87,7 +87,7 @@ export async function topUp(x: TopUp, free: Record<Token, bigint>, concerns: str
       }
     }
     const amount = have < want ? (have / roundTo) * roundTo : want;
-    if (amount < missing) concerns.push(`the allowance does not cover the ${token} payments due by ${toDay(now() + s.settings.leadDays * 86_400_000)}`);
+    if (amount < missing) concerns.push(`${CONCERNS.allowance} the ${token} payments due by ${toDay(now() + s.settings.leadDays * 86_400_000)}`);
     if (amount === 0n) continue;
 
     await treasury.allowPermit2(token, amount);

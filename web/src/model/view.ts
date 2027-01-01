@@ -5,6 +5,7 @@ import {
   addDays, decideRound, isPayAddress, occurrences, openOccurrences, printable, refState, spentAlone, terms, toDay,
   type Check, type Day, type Decision, type Repeat, type Schedule, type Token,
 } from "@scrip/core";
+import { alertText, openAlerts, stoppedAlert } from "@scrip/agent/alerts";
 import { review } from "@scrip/agent/owner";
 import type { Change, Money, Settings, State } from "@scrip/agent/records";
 
@@ -110,6 +111,8 @@ export interface View {
   history: Row[];
   /** What the agent could not do, in its own words. */
   concerns: string[];
+  /** The bot's name when alerts are on, why its last message did not arrive, and what there is to say now. */
+  alerts: { bot?: string; problem?: string; text: string };
   /** Whether this server can have Claude read an invoice. */
   claude?: boolean;
 }
@@ -227,6 +230,8 @@ export function view(s: State, now: number, addresses: Addresses): View {
       id: p.id, name: printable(p.name), address: p.address, blocked: Boolean(p.blocked), paid: settled.filter((i) => i.payeeId === p.id).length, payments: s.schedules.filter((x) => x.payeeId === p.id && !x.cancelled).length,
     })),
     history: history(s, name, scheduleOf), concerns: (s.report?.concerns ?? []).map(printable),
+    // Never the token: whoever has it can write as the bot.
+    alerts: { ...(s.alerts ? { bot: s.alerts.bot } : {}), ...(s.alerts?.problem ? { problem: s.alerts.problem } : {}), text: alertText([stoppedAlert(s, now) ?? [], openAlerts(s, now)].flat()) },
   };
 }
 

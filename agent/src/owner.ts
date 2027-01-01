@@ -125,6 +125,14 @@ export function setLimits(s: State, x: { perPaymentCap?: bigint; dailyCap?: bigi
   for (const [what, from, to] of changes) note(s, now, `${what}: ${from} changed to ${to}`);
 }
 
+/** Turns alerts on, or off when there is nothing given. */
+export function setAlerts(s: State, to: { token: string; chat: number; bot: string } | undefined, now = Date.now()): void {
+  if (!to && !s.alerts) return;
+  if (to) s.alerts = { ...to, sent: {} };
+  else delete s.alerts;
+  note(s, now, to ? `Turned on alerts through @${to.bot}` : "Turned off alerts");
+}
+
 function mustBeOpen(s: State, scheduleId: string, ref: string, now: number): void {
   const x = scheduleOf(s, scheduleId);
   const today = toDay(now);

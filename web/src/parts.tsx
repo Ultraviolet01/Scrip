@@ -21,6 +21,11 @@ export interface Desk {
   editPayee: (id?: string) => void;
   /** Has Claude read an invoice. Not in the demo. */
   read?: Source["read"];
+  /** Connects or stops the alerts. Not in the demo. */
+  alerts?: Source["alerts"];
+  refresh: () => Promise<void>;
+  /** A short word at the bottom of the screen. */
+  say: (text: string) => void;
 }
 export const DeskContext = createContext<Desk | null>(null);
 export const useDesk = (): Desk => useContext(DeskContext)!;

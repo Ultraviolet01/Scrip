@@ -128,8 +128,9 @@ export class Demo {
       }
     }
     const arriving = s.deposits.filter((d) => d.status === "sent").reduce((n, d) => n + d.amount, 0n);
+    const all = forecast({ ...s, now: this.#now, spendable: { USDC: this.#private + arriving + this.#contract, USDT: 0n } }, "USDC");
     s.report = {
-      at: this.#now, live: true, decisions, concerns: [], short: [], upcoming: [], gas: 12n * 10n ** 15n,
+      at: this.#now, live: true, decisions, concerns: [], short: all.short ? [{ token: "USDC", ...all.short }] : [], upcoming: [], gas: 12n * 10n ** 15n,
       money: { USDC: { private: this.#private, arriving, wallet: 0n, contract: this.#contract, drawable: this.#contract, settling: false } },
     };
   }

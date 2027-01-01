@@ -111,7 +111,7 @@ export class Agent {
       if (m && !settling && f.short) short.push({ token, ...f.short });
     }
     const gas = await attempt("reading the BNB balance", () => treasury.gas());
-    const report: Report = { at: this.#now(), live, decisions, concerns: [...new Set(concerns)], short, upcoming, money, ...(gas === undefined ? {} : { gas }) };
+    const report: Report = { at: this.#now(), live, decisions, concerns: [...new Set(concerns)], short, upcoming, money, ...(gas === undefined ? {} : { gas }), ...(free ? {} : { blindSince: s.report?.blindSince ?? this.#now() }) };
     vault.update((st) => void (st.report = report));
     return report;
   }

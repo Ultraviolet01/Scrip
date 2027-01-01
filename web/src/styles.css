@@ -270,6 +270,11 @@ input:not([type="checkbox"]), select { height: 44px; padding: 0 12px; font-size:
 .dialog .lead { margin: -8px 0 18px; color: var(--ink-2); }
 .dialog-foot { position: sticky; bottom: -26px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 8px -26px -26px; padding: 12px 26px 26px; background: var(--surface); }
 .rules .dialog-foot { position: static; margin: 12px 0 0; padding: 0; } .dialog-foot p { margin-right: auto; color: var(--muted); font-size: 13px; }
+.alerts { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px 48px; margin-top: 20px; } .alerts > div { display: grid; gap: 14px; align-content: start; } .alerts .buttons { margin: 0; }
+.connect { display: grid; gap: 14px; justify-items: start; font-size: 14px; } .connect .field { width: 100%; max-width: 420px; margin: 0; } .connect code { padding: 8px 12px; border-radius: 8px; background: var(--page); font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+.on-line { display: flex; align-items: center; gap: 8px; font-weight: 500; color: var(--teal); }
+.says .bubble { white-space: pre-line; justify-self: start; max-width: 380px; padding: 14px 16px; border-radius: 4px 16px 16px 16px; background: var(--page); font-size: 14px; line-height: 1.5; } .says small { color: var(--muted); max-width: 420px; }
+@media (max-width: 800px) { .alerts { grid-template-columns: 1fr; } }
 .from-invoice { display: grid; gap: 10px; margin-bottom: 18px; padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: 10px; font-size: 13px; }
 .from-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .from-top > div { display: grid; min-width: 0; } .from-top b { font-size: 14px; overflow-wrap: anywhere; }
 .from-invoice label.btn { position: relative; overflow: hidden; flex: none; } .from-invoice label.btn input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; } .from-invoice label.btn:focus-within { outline: 2px solid var(--teal); outline-offset: 2px; } .from-invoice .off { opacity: 0.5; }

@@ -82,6 +82,7 @@ Allowance contract (BNB, public)  --capped release-->  Agent's wallet
 | AnomaPay's indexer | The key that finds incoming notes; it cannot spend or decrypt amounts |
 | The BNB Chain node we ask | Which private notes we check, so it can link those payments to us. Not who was paid or how much. A company can use its own node |
 | Scrip's server | Payees, schedules and the agent's key: it has to pay while the owner is offline. Stored encrypted |
+| Telegram, if the owner turns on alerts | That the company uses Scrip, and when it needs its owner. No names, amounts or reasons for payments |
 | Claude, the AI that can read photos of invoices | Nothing, unless the owner turns it on and sends that one invoice. All checks are plain code, and invoices with text are read in the browser |
 
 **If the agent's key is stolen:** the thief can take what was already released plus any further releases until the owner pauses. The rest of the treasury stays in the contract. This is weaker than Keel, whose contract checked every payee, and the README must say so.
@@ -100,7 +101,7 @@ Scrip is a new product. The README will list what came from [Keel](https://githu
 | 3 to 5 Jan | Allowance contract with tests. AnomaPay client | Only to test the client |
 | **5 Jan** | **Decision: is there access?** | |
 | 6 to 8 Jan | First real private payment on mainnet, a few dollars. Then a repeat of it | Yes |
-| 9 to 11 Jan | Hosting (the dashboard, approvals and invoice reading were built on 1 Jan) | No |
+| 9 to 11 Jan | Hosting (the dashboard, approvals, invoice reading and alerts were built on 1 Jan) | No |
 | 12 to 13 Jan | Failure tests: crash mid-payment, late runs, low balance. Fixes | Yes |
 | 14 Jan | Video, X post, README, submit | No |
 | 15 Jan | Spare day | |

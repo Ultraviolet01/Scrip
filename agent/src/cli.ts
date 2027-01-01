@@ -7,11 +7,13 @@ import { parseArgs } from "node:util";
 import { Backend, BnbChain, Indexer, startSdk, Wallet, type Service } from "@scrip/anoma";
 import { printable, toDay, type Repeat, type Token } from "@scrip/core";
 import { formatUnits, isAddress, parseUnits } from "viem";
+import { openAlerts } from "./alerts.ts";
 import { deriveKeys } from "./keys.ts";
 import * as owner from "./owner.ts";
 import { Agent } from "./round.ts";
 import type { Report, State } from "./records.ts";
 import { Vault } from "./state.ts";
+import { tell } from "./telegram.ts";
 import { BnbTreasury } from "./treasury.ts";
 
 const HELP = `Scrip's agent. Nothing is sent without --live.
@@ -162,8 +164,14 @@ async function run(vault: Vault, keys: ReturnType<typeof deriveKeys>, live: bool
     timingKey: keys.timing,
   });
 
+  const alert = async () => {
+    const now = Date.now(), failed = live && (await tell(vault, openAlerts(vault.load(), now), now));
+    if (failed) console.log(`an alert did not reach you: ${failed}`);
+  };
+
   if (once) {
     const report = await agent.round({ live });
+    await alert();
     return printReport(vault.load(), report);
   }
   const quit = new AbortController();
@@ -173,6 +181,7 @@ async function run(vault: Vault, keys: ReturnType<typeof deriveKeys>, live: bool
     // Logs may be kept by whoever hosts this, so they hold counts only. `status` has the details.
     const count = (action: string) => r.decisions.filter((d) => d.action === action).length;
     console.log(`${new Date(r.at).toISOString()} ${live ? "live" : "preview"}: ${count("pay")} to pay, ${count("ask")} to ask you, ${r.concerns.length} notes`);
+    await alert();
     const busy = vault.load().journal.some((t) => t.status === "sent");
     await sleep(busy ? 60_000 : 5 * 60_000, undefined, { signal: quit.signal }).catch(() => {});
   }

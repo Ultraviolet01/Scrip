@@ -45,7 +45,12 @@ export interface Report {
   money?: Partial<Record<Token, Money>>;
   /** BNB in the agent's wallet. */
   gas?: bigint;
+  /** Since when the private balance could not be read. */
+  blindSince?: number;
 }
+
+/** How the concerns begin that only the owner can solve. */
+export const CONCERNS = { allowance: "the allowance does not cover", gas: "the agent's wallet is low on BNB" } as const;
 
 /** Where the money in one token is. */
 export interface Money {
@@ -63,6 +68,20 @@ export interface Money {
   settling: boolean;
 }
 
+/** Where to tell the owner that something needs them. */
+export interface AlertSettings {
+  /** The Telegram bot's token. Whoever has it can write as the bot. */
+  token: string;
+  /** The owner's private chat with the bot. */
+  chat: number;
+  /** The bot's username. */
+  bot: string;
+  /** When each open problem was last told. */
+  sent: Record<string, number>;
+  /** Why the last message did not arrive. */
+  problem?: string;
+}
+
 /** Something the owner changed. */
 export interface Change {
   at: number;
@@ -78,6 +97,8 @@ export interface State {
   journal: Journal;
   deposits: DepositRecord[];
   report?: Report;
+  /** Missing: alerts are off. */
+  alerts?: AlertSettings;
   /** The owner's last changes, oldest first. */
   log?: Change[];
 }
