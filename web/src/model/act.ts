@@ -4,6 +4,7 @@ import { toDay, type Repeat, type Token } from "@scrip/core";
 import * as owner from "@scrip/agent/owner";
 import type { State } from "@scrip/agent/records";
 import { parseUnits } from "viem";
+import { MAX_TEXT } from "./read.ts";
 
 export interface NewPayment {
   /** One of your payees, or a new one. */
@@ -73,7 +74,7 @@ export function act(s: State, request: unknown, now: number): string | undefined
       if (start < toDay(now)) wrong("the first date has passed; choose today or later");
       const e = a["end"] as Record<string, unknown> | undefined;
       const end = !e || repeat === "once" ? undefined : "on" in e ? { on: text(e["on"], "the end date", 10) } : { after: whole(e["after"], "the number of payments") };
-      const memo = a["memo"] === undefined ? "" : text(a["memo"], "the invoice text", 4000);
+      const memo = a["memo"] === undefined ? "" : text(a["memo"], "the invoice text", MAX_TEXT);
       const p = a["payee"];
       const payeeId = p && typeof p === "object" ? addPayee(p as Record<string, unknown>) : text(p, "the payee", 60);
       const scheduleId = newId(`${payeeId}-${label}`, s.schedules.map((x) => x.id));

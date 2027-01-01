@@ -1,6 +1,7 @@
 // What the owner should know before approving a schedule. Plain code only: no
 // name, amount or address leaves the machine for these checks.
 
+import { findPayAddresses } from "./address.ts";
 import { paidTo, type Journal } from "./journal.ts";
 import { foldLetters, printable, steersReviewer } from "./steer.ts";
 import type { Payee, Policy, Schedule } from "./types.ts";
@@ -70,7 +71,11 @@ export function checks({ schedule, payee, payees, schedules, journal, policy }: 
     ...payees.filter((o) => o.id !== payee.id).map((o) =>
       o.address === payee.address ? `same address as ${printable(o.name)}` : looksLike(payee.name, o.name) && `name looks like ${printable(o.name)}, but the address is different`));
 
-  check("The invoice text only describes the bill", true, steersReviewer(`${payee.name}. ${schedule.label}. ${schedule.memo ?? ""}`) && "the invoice text tries to influence whoever checks it");
+  const shown = findPayAddresses(schedule.memo ?? "");
+  if (shown.length) check("The invoice shows the Pay Address you saved", true, shown.some((a) => a !== payee.address) && "the invoice asks for a different Pay Address than the one you saved");
+
+  const words = schedule.memo ? "the invoice text" : "the name or description";
+  check(schedule.memo ? "The invoice text only describes the bill" : "The name and description are ordinary", true, steersReviewer(`${payee.name}. ${schedule.label}. ${schedule.memo ?? ""}`) && `${words} tries to influence whoever checks it`);
 
   const recent = history.filter((i) => i.scheduleId !== schedule.id).slice(-3);
   if (recent.length === 3) {

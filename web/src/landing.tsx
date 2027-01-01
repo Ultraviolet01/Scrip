@@ -38,7 +38,7 @@ export function Landing() {
       <section className="l-how" id="how">
         <h2 className="serif">How it works</h2>
         <ol>
-          <li><span className="serif">1</span><h3>Add people and limits</h3><p>Say who you pay, how much and how often. Choose how much Scrip may pay without asking.</p></li>
+          <li><span className="serif">1</span><h3>Add people and limits</h3><p>Say who you pay, how much and how often, or open an invoice. Choose how much Scrip may pay without asking.</p></li>
           <li><span className="serif">2</span><h3>Scrip pays on time</h3><p>Each payment goes privately through AnomaPay, at a different hour each day, so your payday does not show.</p></li>
           <li><span className="serif">3</span><h3>You decide the rest</h3><p>New payees, changed amounts, lookalike names and anything over your limit wait for your yes.</p></li>
         </ol>

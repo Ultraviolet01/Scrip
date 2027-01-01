@@ -204,7 +204,7 @@ button.item:hover { background: var(--page); }
 .why { counter-reset: n; }
 .why li { counter-increment: n; display: flex; gap: 12px; padding: 5px 0; }
 .why li::before { content: counter(n); flex: none; width: 21px; height: 21px; border-radius: 4px; background: var(--tag); color: var(--ink-2); font-size: 12px; line-height: 21px; text-align: center; }
-blockquote { margin-top: 12px; padding: 12px 16px; border-radius: 10px; background: var(--page); color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+blockquote { white-space: pre-line; max-height: 340px; overflow-y: auto; margin-top: 12px; padding: 12px 16px; border-radius: 10px; background: var(--page); color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
 blockquote small { display: block; margin-bottom: 3px; }
 .checks li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .checks i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 11px; font: 700 12px var(--sans); }
@@ -270,6 +270,12 @@ input:not([type="checkbox"]), select { height: 44px; padding: 0 12px; font-size:
 .dialog .lead { margin: -8px 0 18px; color: var(--ink-2); }
 .dialog-foot { position: sticky; bottom: -26px; display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin: 8px -26px -26px; padding: 12px 26px 26px; background: var(--surface); }
 .rules .dialog-foot { position: static; margin: 12px 0 0; padding: 0; } .dialog-foot p { margin-right: auto; color: var(--muted); font-size: 13px; }
+.from-invoice { display: grid; gap: 10px; margin-bottom: 18px; padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: 10px; font-size: 13px; }
+.from-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .from-top > div { display: grid; min-width: 0; } .from-top b { font-size: 14px; overflow-wrap: anywhere; }
+.from-invoice label.btn { position: relative; overflow: hidden; flex: none; } .from-invoice label.btn input { position: absolute; inset: 0; height: 100%; opacity: 0; cursor: pointer; } .from-invoice label.btn:focus-within { outline: 2px solid var(--teal); outline-offset: 2px; } .from-invoice .off { opacity: 0.5; }
+.from-invoice p { color: var(--ink-2); } .from-invoice ul { display: grid; gap: 8px; } .from-invoice li:not(.warning) { padding-left: 14px; color: var(--ink-2); position: relative; } .from-invoice li:not(.warning)::before { content: ""; position: absolute; left: 2px; top: 8px; width: 5px; height: 5px; border-radius: 3px; background: var(--brass); }
+.samples button { padding: 4px 0; border: 0; background: none; color: var(--teal); font-weight: 500; text-decoration: underline; text-underline-offset: 2px; } .private { display: flex; align-items: center; gap: 6px; } .private .icon { color: var(--teal); }
+.ask { display: grid; justify-items: start; gap: 10px; padding: 12px 14px; border-radius: 9px; background: var(--page); } .from-invoice .warning { color: #8c2a20; }
 .warning { padding: 12px 14px; border-radius: 9px; background: var(--bad-tint); color: #8c2a20; font-size: 13px; }
 details { margin-bottom: 12px; } summary { padding: 6px 0; color: var(--teal); font-weight: 500; cursor: pointer; } details .field { margin-top: 8px; }
 .toast { inset: auto auto 24px 50%; translate: -50% 0; margin: 0; max-width: min(460px, calc(100vw - 32px)); padding: 12px 18px; border: 0; border-radius: 10px; background: var(--deep); color: #fff; box-shadow: 0 12px 32px rgb(15 47 58 / 0.25); } .toast.bad { background: #8c2a20; }

@@ -1,8 +1,10 @@
 // Where the dashboard gets its data: your own agent's server, or the demo in this browser.
 
 import { fromJson } from "@scrip/agent/records";
+import type { Draft } from "@scrip/core";
 import type { Action } from "./model/act.ts";
 import { Demo } from "./model/demo.ts";
+import type { ReadRequest } from "./model/read.ts";
 import type { View } from "./model/view.ts";
 
 export interface Source {
@@ -11,6 +13,8 @@ export interface Source {
   every: number;
   load(): Promise<View>;
   act(a: Action): Promise<{ view: View; added?: string }>;
+  /** Sends an invoice to Claude. Not in the demo. */
+  read?(r: ReadRequest): Promise<Draft>;
 }
 
 export class SignedOut extends Error {}
@@ -40,6 +44,6 @@ async function call(path: string, body?: unknown): Promise<any> {
   throw new Error(answer.error ?? "That did not work.");
 }
 
-export const serverSource: Source = { every: 15_000, load: () => call("/api/view"), act: (a) => call("/api/act", a) };
+export const serverSource: Source = { every: 15_000, load: () => call("/api/view"), act: (a) => call("/api/act", a), read: (r) => call("/api/read", r) };
 export const signIn = (password: string) => call("/api/login", { password });
 export const signOut = () => call("/api/logout", {});

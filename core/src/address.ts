@@ -46,3 +46,25 @@ export function isPayAddress(text: string): boolean {
   }
   return bytes.length === PAY_KEYS_BYTES + 4 && payAddress(Uint8Array.from(bytes.slice(0, PAY_KEYS_BYTES))) === text;
 }
+
+/** Every complete Pay Address in the text, also when it is broken over several lines. The checksum makes a misread one fail. */
+export function findPayAddresses(text: string): string[] {
+  const parts = [...text.matchAll(/[1-9A-HJ-NP-Za-km-z]+/g)].map((m) => ({ text: m[0], at: m.index, end: m.index + m[0].length }));
+  const out = new Set<string>();
+  for (let i = 0; i < parts.length; i++) {
+    let joined = "";
+    for (let j = i; j < parts.length && joined.length <= 200; j++) {
+      const p = parts[j]!;
+      if (j > i && (/\S/.test(text.slice(parts[j - 1]!.end, p.at)) || parts[j - 1]!.text.length < 16)) break;
+      joined += p.text;
+      if (isPayAddress(joined)) out.add(joined);
+    }
+  }
+  return [...out];
+}
+
+/** The text without its Pay Addresses, for showing to anyone who does not need to know who is paid. */
+export function maskPayAddresses(text: string): string {
+  for (const a of findPayAddresses(text)) text = text.replace(new RegExp([...a].join("\\s*")), "[Pay Address]");
+  return text;
+}

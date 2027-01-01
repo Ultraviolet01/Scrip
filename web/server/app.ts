@@ -9,16 +9,20 @@ import { promisify } from "node:util";
 import type { Vault } from "@scrip/agent";
 import { toJson } from "@scrip/agent/records";
 import { act } from "../src/model/act.ts";
+import { checkReadRequest, MAX_FILE } from "../src/model/read.ts";
 import { view, type Addresses } from "../src/model/view.ts";
+import { ReadError, type Reader } from "./claude.ts";
 
 export const MIN_PASSWORD = 16;
 const SESSION_MS = 12 * 3_600_000;
-const MAX_BODY = 20_000;
+const MAX_BODY = 200_000;
 /** Each guess is slow and they wait for each other, so a long password cannot be guessed. */
 const GUESS_MS = 500;
 const MAX_WAITING = 20;
+/** Invoices Claude reads in a day, so a mistake cannot run up a bill. */
+const READS_A_DAY = 100;
 
-const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
+const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 
 const HEADERS = {
   "Content-Security-Policy": "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
@@ -41,13 +45,15 @@ export interface AppOptions {
   addresses: Addresses;
   /** The built pages. */
   dist: string;
+  /** Has Claude read an invoice. Without it, that is not offered. */
+  reader?: Reader;
   now?: () => number;
   guessMs?: number;
 }
 
 const isLocal = (host: string | undefined) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host ?? "");
 
-export function createApp({ vault, password, addresses, dist, now = Date.now, guessMs = GUESS_MS }: AppOptions): Server {
+export function createApp({ vault, password, addresses, dist, reader, now = Date.now, guessMs = GUESS_MS }: AppOptions): Server {
   if (password.length < MIN_PASSWORD) throw new Error(`the dashboard password must be at least ${MIN_PASSWORD} characters`);
   const salt = randomBytes(16);
   const hash = (p: string) => promisify(scrypt)(p, salt, 32) as Promise<Buffer>;
@@ -57,6 +63,8 @@ export function createApp({ vault, password, addresses, dist, now = Date.now, gu
   const files = new Set(existsSync(dist) ? readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)) : []);
   let guesses: Promise<unknown> = Promise.resolve();
   let waiting = 0;
+  let reads = { day: 0, count: 0 };
+  const show = () => ({ ...view(vault.load(), now(), addresses), ...(reader ? { claude: true } : {}) });
 
   const fingerprint = (token: string) => createHash("sha256").update(token).digest("hex");
   const tokenOf = (req: IncomingMessage) => /(?:^|;\s*)scrip=([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.headers.cookie ?? "")?.[1];
@@ -70,7 +78,7 @@ export function createApp({ vault, password, addresses, dist, now = Date.now, gu
     res.writeHead(status, { ...HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store", ...headers }).end(toJson(body));
   }
 
-  async function body(req: IncomingMessage): Promise<unknown> {
+  async function body(req: IncomingMessage, max = MAX_BODY): Promise<unknown> {
     if (!/^application\/json(;|$)/.test(req.headers["content-type"] ?? "")) throw new Refused(415, "send JSON");
     // Another site cannot read our answers, and with this it cannot make changes either.
     const origin = req.headers.origin;
@@ -79,7 +87,7 @@ export function createApp({ vault, password, addresses, dist, now = Date.now, gu
     let size = 0;
     for await (const part of req) {
       size += part.length;
-      if (size > MAX_BODY) throw new Refused(413, "that is too long");
+      if (size > max) throw new Refused(413, "that is too long");
       parts.push(part);
     }
     try {
@@ -111,7 +119,7 @@ export function createApp({ vault, password, addresses, dist, now = Date.now, gu
   async function api(path: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (path === "/api/login" && req.method === "POST") return signIn(req, res);
     if (!signedIn(req)) throw new Refused(401, "sign in first");
-    if (path === "/api/view" && req.method === "GET") return send(res, 200, view(vault.load(), now(), addresses));
+    if (path === "/api/view" && req.method === "GET") return send(res, 200, show());
     if (path === "/api/act" && req.method === "POST") {
       const request = await body(req);
       let added: string | undefined;
@@ -120,7 +128,23 @@ export function createApp({ vault, password, addresses, dist, now = Date.now, gu
       } catch (e) {
         throw new Refused(400, e instanceof Error ? e.message : "that did not work");
       }
-      return send(res, 200, { ...(added ? { added } : {}), view: view(vault.load(), now(), addresses) });
+      return send(res, 200, { ...(added ? { added } : {}), view: show() });
+    }
+    if (path === "/api/read" && req.method === "POST") {
+      if (!reader) throw new Refused(404, "Claude is not set up on this server");
+      const request = await body(req, MAX_FILE + 1000);
+      const day = Math.floor(now() / 86_400_000);
+      if (reads.day !== day) reads = { day, count: 0 };
+      if (reads.count >= READS_A_DAY) throw new Refused(429, `Claude has read ${READS_A_DAY} invoices today; more tomorrow`);
+      try {
+        const checked = checkReadRequest(request);
+        reads.count++;
+        return send(res, 200, await reader(checked));
+      } catch (e) {
+        if (e instanceof ReadError) throw new Refused(502, e.message);
+        if (e instanceof Error && e.constructor === Error) throw new Refused(400, e.message);
+        throw e;
+      }
     }
     if (path === "/api/logout" && req.method === "POST") {
       await body(req);

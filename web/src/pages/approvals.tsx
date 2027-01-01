@@ -71,7 +71,7 @@ function Detail({ a }: { a: Approval }) {
 
       <h3 className="sec-title">Why Scrip asks</h3>
       <ol className="why">{a.reasons.map((r) => <li key={r}>{capital(r)}</li>)}</ol>
-      {a.memo && <blockquote><small>Text on the invoice</small>{a.memo}</blockquote>}
+      {a.memo && <blockquote tabIndex={0}><small>Text on the invoice</small>{a.memo}</blockquote>}
 
       <div className="sec"><h3><Shield size={18} />Checks</h3><span>plain rules, no AI</span></div>
       <ul className="checks">{a.checks.map((c) => (

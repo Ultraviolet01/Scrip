@@ -119,7 +119,7 @@ test("only the built pages are served", async () => {
 
 test("broken and oversized requests are refused without details", async () => {
   assert.equal((await ask("POST", "/api/act", "{", { Cookie: cookie })).status, 400);
-  assert.equal((await ask("POST", "/api/act", { memo: "x".repeat(30_000) }, { Cookie: cookie })).status, 413);
+  assert.equal((await ask("POST", "/api/act", { memo: "x".repeat(200_000) }, { Cookie: cookie })).status, 413);
   assert.equal((await ask("GET", "/api/nothing", undefined, { Cookie: cookie })).status, 404);
 });
 

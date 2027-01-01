@@ -6,6 +6,7 @@ import { Check, Copy, Search as Glass, X } from "./icons.tsx";
 import type { Action } from "./model/act.ts";
 import type { Row, Status, View } from "./model/view.ts";
 import { go } from "./router.ts";
+import type { Source } from "./source.ts";
 
 export interface Desk {
   view: View;
@@ -18,6 +19,8 @@ export interface Desk {
   act: (a: Action, done?: string) => Promise<string | boolean>;
   newPayment: (payeeId?: string) => void;
   editPayee: (id?: string) => void;
+  /** Has Claude read an invoice. Not in the demo. */
+  read?: Source["read"];
 }
 export const DeskContext = createContext<Desk | null>(null);
 export const useDesk = (): Desk => useContext(DeskContext)!;

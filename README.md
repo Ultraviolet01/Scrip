@@ -6,7 +6,7 @@ An entry for the BNB Chain Privacy Hackathon, AnomaPay track. The full plan is i
 
 ## Status
 
-Early. The agent, its rules, the contract that limits it and the AnomaPay client and the dashboard all exist. **No real payment has been sent yet**, and nothing is deployed.
+Early. The agent, its rules, the contract that limits it, the AnomaPay client and the dashboard all exist. **No real payment has been sent yet**, and nothing is deployed.
 
 | Part | State |
 | --- | --- |
@@ -15,7 +15,8 @@ Early. The agent, its rules, the contract that limits it and the AnomaPay client
 | AnomaPay client (`anoma/`) | Built and tested against a local stand-in. Not yet tried with the real service, which needs access from Heliax |
 | Agent (`agent/`) | Built and tested. Its BNB side is tested on a local copy of mainnet; its AnomaPay side only on the local stand-in |
 | Website, dashboard and in-browser demo (`web/`) | Built and tested, not hosted yet |
-| Invoice reading by AI | Not started |
+| Invoice reading in the browser | Built and tested |
+| Invoice reading by Claude, for photos and scans (optional) | Built and tested against a local stand-in. Not yet tried with the real service |
 
 ## Try it
 
@@ -77,8 +78,25 @@ npm run web                    # then open http://127.0.0.1:4700/app
 - It answers only on your own computer unless you set `HOST`. To reach it from elsewhere, put it behind https; it refuses to sign in without it. Whoever has the password can approve payments.
 - It loads nothing from other sites, not even fonts, so no one else learns that you use it.
 
+### Invoices
+
+In **New payment**, choose an invoice and Scrip fills in the form. You check it, and it waits for your approval like any other payment. In the demo you can try an ordinary invoice and one with a trick.
+
+- **PDFs and text are read in your browser by plain code.** No AI and no other company sees them. Whatever is unclear, such as 02/01/2027 or two different totals, is left for you to fill in.
+- **A Pay Address on an invoice never replaces the one you saved.** If they differ, Scrip says so, and you must confirm with the payee before you can approve. The address is never taken from an AI.
+- All the text in the file is checked, also text too small or too pale for you to see.
+- **Photos and scans have no text, so Scrip cannot read or check them by itself.** You can let Claude, Anthropic's AI, read them. This is off until you turn it on:
+
+  ```sh
+  ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+  export SCRIP_CLAUDE=on
+  npm run web
+  ```
+
+  Even then, nothing is sent until you press **Send it to Claude** for that file. Anthropic then sees that invoice, and normally keeps it for up to 30 days. From an invoice with text, the Pay Address is removed first; on a photo it is visible. Claude never sees your payees, limits or balances, and it only fills in the form. Each reading is billed to your Anthropic account, and Scrip stops at 100 a day.
+
 ## Reused from Keel
 
-Scrip is a new product by the author of [Keel](https://github.com/Ultraviolet01/keel), an AI treasury agent on NEAR. `core/src/steer.ts` (spotting invoice text that tries to influence the checker) is ported from it. The dashboard follows Keel's design by the same author: its colours, type, page layouts, icons and the ship on the website. The pay, ask or refuse approach, the 25% jump rule and month-end dates follow its ideas and are written anew. Weekly schedules, one-time approval, lookalike names in plain code and the private double-payment guard are new.
+Scrip is a new product by the author of [Keel](https://github.com/Ultraviolet01/keel), an AI treasury agent on NEAR. `core/src/steer.ts` (spotting invoice text that tries to influence the checker) is ported from it. The dashboard follows Keel's design by the same author: its colours, type, page layouts, icons and the ship on the website. Having an AI only fill in the form is Keel's idea too; reading invoices without one is new. The pay, ask or refuse approach, the 25% jump rule and month-end dates follow its ideas and are written anew. Weekly schedules, one-time approval, lookalike names in plain code and the private double-payment guard are new.
 
 Parts of this project are written with an AI coding agent (Claude Code).

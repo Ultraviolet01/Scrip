@@ -86,7 +86,7 @@ export function App({ source, base }: { source: Source; base: string }) {
     }
   }, [source, failed]);
 
-  const desk = useMemo((): Desk | null => view && { view, demo: Boolean(source.demo), base, busy, act, newPayment: (id) => setForm({ kind: "payment", ...(id ? { id } : {}) }), editPayee: (id) => setForm({ kind: "payee", ...(id ? { id } : {}) }) }, [view, source, base, busy, act]);
+  const desk = useMemo((): Desk | null => view && { view, demo: Boolean(source.demo), base, busy, act, ...(source.read ? { read: source.read } : {}), newPayment: (id) => setForm({ kind: "payment", ...(id ? { id } : {}) }), editPayee: (id) => setForm({ kind: "payee", ...(id ? { id } : {}) }) }, [view, source, base, busy, act]);
 
   if (gate === "sign-in") return <SignIn onDone={() => { setGate(""); void load(); }} />;
   if (gate === "no-server") return <Gate title="There is no agent here"><p>This website shows the demo. To pay people for real, run your own Scrip: your keys and records stay with you.</p><div className="buttons"><a className="btn primary" href="/demo">Try the demo</a><a className="btn" href={`${REPO}#readme`}>How to run it</a></div></Gate>;

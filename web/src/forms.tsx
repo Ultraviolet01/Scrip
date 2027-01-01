@@ -1,8 +1,12 @@
 // The two forms: a new payment, and a payee.
 
 import { useState } from "react";
-import { addDays, isPayAddress, toDay } from "@scrip/core";
+import { addDays, combine, fillIn, isPayAddress, readInvoice, toDay, type Draft, type Filled } from "@scrip/core";
+import { Lock } from "./icons.tsx";
+import { openInvoice, type Opened } from "./invoice.ts";
 import { madeUpAddress } from "./model/demo.ts";
+import { MAX_TEXT } from "./model/read.ts";
+import { sampleInvoice } from "./model/sample.ts";
 import { Dialog, useDesk } from "./parts.tsx";
 
 const REPEATS = [["once", "Once"], ["weekly", "Every week"], ["biweekly", "Every 2 weeks"], ["monthly", "Every month"], ["yearly", "Every year"]] as const;
@@ -20,6 +24,71 @@ function AddressField({ name, value, onChange }: { name: string; value: string; 
   );
 }
 
+interface Reading { invoice: Opened; filled: Filled; by: "Scrip" | "Claude" }
+
+/** Fills in the form from a file. It is read in this browser; Claude reads it only after a click. */
+function FromInvoice({ onFilled }: { onFilled: (f: Filled, text: string) => void }) {
+  const { view: v, demo, read } = useDesk();
+  const today = toDay(v.now);
+  const [now, setNow] = useState<Reading | null>(null);
+  const [doing, setDoing] = useState<"" | "Opening it" | "Claude is reading it">("");
+  const [problem, setProblem] = useState("");
+
+  const unread = now && !now.invoice.text && now.by === "Scrip";
+  const use = (invoice: Opened, draft: Draft, by: Reading["by"]) => {
+    const filled = fillIn(draft, invoice.text, v.payees, today);
+    setNow({ invoice, filled, by });
+    // A picture says nothing yet: what was typed stays, and what an earlier file filled in goes.
+    if (invoice.text || by === "Claude") onFilled(filled, invoice.text);
+    else if (now && !unread) onFilled({ repeat: "once", notes: [] }, "");
+  };
+  const attempt = async (what: typeof doing, job: () => Promise<void>) => {
+    setDoing(what);
+    setProblem("");
+    try {
+      await job();
+    } catch (e) {
+      setProblem(e instanceof Error ? e.message : "That did not work.");
+    } finally {
+      setDoing("");
+    }
+  };
+  const open = (file: File | undefined) => file && attempt("Opening it", async () => {
+    const invoice = await openInvoice(file);
+    use(invoice, readInvoice(invoice.text), "Scrip");
+  });
+  const claude = () => now && attempt("Claude is reading it", async () => {
+    use(now.invoice, combine(readInvoice(now.invoice.text), await read!(await now.invoice.forClaude())), "Claude");
+  });
+
+  const gaps = now && now.by === "Scrip" && (unread || !now.filled.amount || !now.filled.start || !(now.filled.payeeId || now.filled.name));
+  const notes = !now || unread ? [] : [...now.filled.notes].sort((a, b) => Number(b.serious) - Number(a.serious));
+  return (
+    <div className="from-invoice" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void open(e.dataTransfer.files[0]); }}>
+      <div className="from-top">
+        <div>
+          <b>{now ? now.invoice.name : "Have an invoice?"}</b>
+          <small role="status">{doing || (!now ? "Scrip fills in this form from it" : unread ? "A picture, not read yet" : `Filled in by ${now.by}. Check it against the invoice.`)}</small>
+        </div>
+        <label className={`btn sm ${doing ? "off" : ""}`}>{now ? "Another" : "Choose a file"}<input type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,.txt" disabled={Boolean(doing)} onChange={(e) => { void open(e.target.files?.[0]); e.target.value = ""; }} /></label>
+      </div>
+      {demo && !now && (
+        <p className="samples">Or try <button type="button" onClick={() => void open(new File([sampleInvoice("ordinary", today)], "mei-tanaka.pdf"))}>an ordinary one</button> or <button type="button" onClick={() => void open(new File([sampleInvoice("trick", today)], "northwind-hosting.pdf"))}>one with a trick</button></p>
+      )}
+      {!now && <small className="private"><Lock size={14} />Read in your browser. No other company sees it.</small>}
+      {problem && <p className="warning" role="alert">{problem}</p>}
+      {now?.invoice.partly && <p className="warning">{now.invoice.partly}</p>}
+      {notes.length > 0 && <ul>{notes.map((n) => <li key={n.text} className={n.serious ? "warning" : ""}>{n.text}</li>)}</ul>}
+      {gaps && (read && v.claude ? (
+        <div className="ask">
+          <p>{unread ? "Scrip reads only text by itself. Claude, an AI, can read pictures." : "Scrip could not find everything. Claude, an AI, may."} This sends {now.invoice.text ? "the invoice's text, without the Pay Address," : "the picture"} to its maker, Anthropic, which normally keeps it for up to 30 days.</p>
+          <button type="button" className="btn sm" disabled={Boolean(doing)} onClick={() => void claude()}>Send it to Claude</button>
+        </div>
+      ) : unread && <p>{demo ? "This is a picture. Scrip reads only text by itself. In your own Scrip, you can have Claude read it." : "This is a picture, and Scrip reads only text by itself. Fill in the form by hand, or set up Claude as the README explains."}</p>)}
+    </div>
+  );
+}
+
 export function NewPayment({ payeeId, onClose, onAdded }: { payeeId?: string; onClose: () => void; onAdded: (id: string) => void }) {
   const { view: v, act, busy } = useDesk();
   const today = toDay(v.now);
@@ -27,6 +96,9 @@ export function NewPayment({ payeeId, onClose, onAdded }: { payeeId?: string; on
   const [f, setF] = useState({ payee: payeeId ?? people[0]?.id ?? "", name: "", address: "", label: "", amount: "", token: v.token as string, repeat: "monthly", start: addDays(today, 1), end: "never", on: "", after: "12", memo: "", critical: false });
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const isNew = f.payee === "";
+  const fill = (x: Filled, memo: string) => setF((old) => ({
+    ...old, memo, payee: x.payeeId ?? "", name: x.name ?? "", address: x.address ?? "", label: x.label ?? "", amount: x.amount ?? "", token: x.token ?? old.token, repeat: x.repeat, start: x.start ?? addDays(today, 1), end: "never",
+  }));
   const save = async () => {
     const end = f.repeat === "once" || f.end === "never" ? {} : { end: f.end === "on" ? { on: f.on } : { after: Number(f.after || "x") } };
     const id = await act({ do: "add", payee: isNew ? { name: f.name, address: f.address.trim() } : f.payee, label: f.label, amount: f.amount, token: f.token, repeat: f.repeat, start: f.start, critical: f.critical, ...(f.memo.trim() ? { memo: f.memo } : {}), ...end });
@@ -35,6 +107,7 @@ export function NewPayment({ payeeId, onClose, onAdded }: { payeeId?: string; on
   return (
     <Dialog title="New payment" onClose={onClose}>
       <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        {!payeeId && <FromInvoice onFilled={fill} />}
         <label className="field"><span>Who</span><select id="payee" value={f.payee} onChange={set("payee")}>{people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}<option value="">Someone new</option></select></label>
         {isNew && (
           <div className="inset">
@@ -59,7 +132,7 @@ export function NewPayment({ payeeId, onClose, onAdded }: { payeeId?: string; on
           </div>
         )}
         <label className="tick"><input id="critical" type="checkbox" checked={f.critical} onChange={(e) => setF({ ...f, critical: e.target.checked })} />Pay this before the others when money is short</label>
-        <details><summary>Add the text of an invoice</summary><label className="field"><textarea id="memo" rows={3} maxLength={4000} aria-label="Invoice text" value={f.memo} onChange={set("memo")} /><small>Scrip checks it for common scams.</small></label></details>
+        <details><summary>{f.memo ? "The invoice's text" : "Paste a bill as text"}</summary><label className="field"><textarea id="memo" rows={5} maxLength={MAX_TEXT} aria-label="Invoice text" value={f.memo} onChange={set("memo")} /><small>Scrip checks it for common scams.</small></label>{f.memo.trim() && <button type="button" className="btn sm" onClick={() => fill(fillIn(readInvoice(f.memo), f.memo, v.payees, today), f.memo)}>Fill in the form from this text</button>}</details>
         <div className="dialog-foot"><p>Nothing is paid until you approve it.</p><button className="btn primary" disabled={busy}>Add and review</button></div>
       </form>
     </Dialog>

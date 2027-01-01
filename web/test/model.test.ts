@@ -58,7 +58,7 @@ test("bad requests are refused", () => {
     null, "add", {}, { do: "constructor" },
     { ...bill, token: "BNB" }, { ...bill, repeat: "daily" }, { ...bill, start: "2027-01-03" }, { ...bill, start: "2027-02-30" }, { ...bill, label: " " },
     { ...bill, amount: "0" }, { ...bill, payee: "nobody" }, { ...bill, payee: { name: "X", address: "0x0000000000000000000000000000000000000001" } },
-    { ...bill, repeat: "weekly", end: { after: 1.5 } }, { ...bill, memo: "x".repeat(4001) },
+    { ...bill, repeat: "weekly", end: { after: 1.5 } }, { ...bill, memo: "x".repeat(30_001) },
     { do: "payee", id: "nobody", ...ana }, { do: "pause", paused: "yes" }, { do: "block", id: "nobody", blocked: true }, { do: "approve", id: "nobody", terms: "" },
     { do: "limits", perPayment: "10", perDay: "20", maxFee: "1", roundTo: "50", leadDays: 3, sendFrom: 9, sendTo: 40 },
   ];

@@ -110,6 +110,8 @@ export interface View {
   history: Row[];
   /** What the agent could not do, in its own words. */
   concerns: string[];
+  /** Whether this server can have Claude read an invoice. */
+  claude?: boolean;
 }
 
 const EVERY: Record<Repeat, string> = { once: "Once", weekly: "Every week", biweekly: "Every 2 weeks", monthly: "Every month", yearly: "Every year" };
@@ -120,6 +122,9 @@ function rhythm(s: Schedule): string {
 }
 
 export const totalOf = (m: Money | undefined): bigint => (m ? m.private + m.arriving + m.wallet + m.contract : 0n);
+
+/** Text from outside, cleaned but still in its own lines. */
+const lines = (text: string) => text.split(/\r?\n/).map(printable).filter(Boolean).join("\n");
 
 export function view(s: State, now: number, addresses: Addresses): View {
   const today = toDay(now);
@@ -152,7 +157,7 @@ export function view(s: State, now: number, addresses: Addresses): View {
     const r = review(s, x.id);
     const item = (kind: Approval["kind"], due: Day, reasons: string[], ref?: string): Approval => ({
       key: ref ?? x.id, kind, scheduleId: x.id, ...(ref ? { ref } : {}), due, who: name(x.payeeId), label: printable(x.label), address: r.payee.address, amount: x.amount, token: x.token,
-      rhythm: rhythm(x), repeats: x.repeat !== "once", critical: Boolean(x.critical), ...(x.memo ? { memo: printable(x.memo) } : {}), terms: r.terms, reasons: [...new Set(reasons)], checks: r.checks,
+      rhythm: rhythm(x), repeats: x.repeat !== "once", critical: Boolean(x.critical), ...(x.memo ? { memo: lines(x.memo) } : {}), terms: r.terms, reasons: [...new Set(reasons)], checks: r.checks,
     });
     if (!approved(x)) return saidYes(x, next.ref) ? [] : [item("payment", next.due, [x.approvedTerms ? "It changed since you approved it" : "It is new, so it needs your yes once", ...r.warnings])];
     return decisions.filter((d) => d.scheduleId === x.id && d.action === "ask").map((d) => item("date", d.due, d.reasons, d.ref));
@@ -208,7 +213,7 @@ export function view(s: State, now: number, addresses: Addresses): View {
     const state = x.cancelled ? "cancelled" : !next ? "done" : blocked(x) ? "blocked" : x.paused ? "paused" : approved(x) || saidYes(x, next.ref) ? "active" : "approval";
     return {
       id: x.id, payeeId: x.payeeId, who: name(x.payeeId), label: printable(x.label), amount: x.amount, token: x.token, rhythm: rhythm(x), critical: Boolean(x.critical), state, start: x.start,
-      ...(next ? { next: { ref: next.ref, due: next.due } } : {}), paid: settled.filter((i) => i.scheduleId === x.id).length, ...(x.memo ? { memo: printable(x.memo) } : {}),
+      ...(next ? { next: { ref: next.ref, due: next.due } } : {}), paid: settled.filter((i) => i.scheduleId === x.id).length, ...(x.memo ? { memo: lines(x.memo) } : {}),
     };
   });
 
