@@ -15,7 +15,7 @@ Early. The agent, its rules, the contract that limits it, the AnomaPay client an
 | AnomaPay client (`anoma/`) | Built and tested against a local stand-in. Not yet tried with the real service, which needs access from Heliax |
 | Agent (`agent/`) | Built and tested. Its BNB side is tested on a local copy of mainnet; its AnomaPay side only on the local stand-in |
 | Website, dashboard and in-browser demo (`web/`) | Built and tested, not hosted yet |
-| Alerts on your phone, through Telegram | Built and tested against a local stand-in. Not yet tried with the real service |
+| Alerts on your phone, through Telegram | Built, checked against Telegram's documentation and tested against a local stand-in. Not yet tried with a real bot |
 | Invoice reading in the browser | Built and tested |
 | Invoice reading by Claude, for photos and scans (optional) | Built and tested against a local stand-in. Not yet tried with the real service |
 
