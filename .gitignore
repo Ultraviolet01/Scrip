@@ -7,3 +7,8 @@ dist/
 out/
 cache/
 lcov.info
+
+# The agent's records
+*.db
+*.db-journal
+*.db.lock

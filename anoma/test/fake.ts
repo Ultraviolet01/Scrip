@@ -27,7 +27,8 @@ function noteBytes(r: EncodedResource, token: Hex, forwarder: Hex): Uint8Array {
   ]);
 }
 
-interface Tx { hash: Hex; notes: Hex[]; outputs: Hex[]; publish: () => void }
+export interface Permit { nonce: bigint; deadline: number; owner: Hex; token: Hex; amount: bigint }
+interface Tx { hash: Hex; notes: Hex[]; outputs: Hex[]; permit?: Permit; publish: () => void }
 type Mode = "ok" | "refuse" | "drop-after" | "drop-before" | "hold" | "fail";
 
 export class Fake implements Chain {
@@ -36,7 +37,11 @@ export class Fake implements Chain {
   settings: Record<string, unknown> = {};
   indexerStatus = 200;
   indexerBlind = false;
+  /** How many of the newest notes the indexer does not show yet. */
+  indexerLag = 0;
   submissions = 0;
+  /** Takes the public money of a deposit. False: the chain refuses it. */
+  onDeposit: (p: Permit) => boolean = () => true;
   /** Accepted, but not yet on chain. */
   held: Tx[] = [];
   readonly landed: Tx[] = [];
@@ -101,7 +106,7 @@ export class Fake implements Chain {
     if (url.startsWith("/tags/")) {
       const pk = this.#registered.get(url.slice(6));
       if (!pk) return [404, {}];
-      return [200, { resources: this.#notes.filter((n) => n.discovery === pk).map((n, i) => ({ chain: 56, contract: n.contract, resources: [{ resource_payload: { blob: n.blob, id: i }, transaction_hash: n.hash }] })) }];
+      return [200, { resources: this.#notes.slice(0, this.#notes.length - this.indexerLag).filter((n) => n.discovery === pk).map((n, i) => ({ chain: 56, contract: n.contract, resources: [{ resource_payload: { blob: n.blob, id: i }, transaction_hash: n.hash }] })) }];
     }
     if (url === "/nullifying-transactions") {
       const spent = this.indexerBlind ? [] : body.nullifiers.filter((n: string) => this.landed.some((t) => t.notes.includes(`0x${n}`)));
@@ -131,6 +136,7 @@ export class Fake implements Chain {
   /** Puts a transaction on chain. Like the real contract, it refuses a note that is already spent. */
   land(tx: Tx): boolean {
     if (tx.notes.some((n) => this.landed.some((t) => t.notes.includes(n)))) return false;
+    if (tx.permit && !this.onDeposit(tx.permit)) return false;
     this.landed.push(tx);
     tx.publish();
     return true;
@@ -144,7 +150,7 @@ export class Fake implements Chain {
     };
     const hash = bytesToHex(crypto.getRandomValues(new Uint8Array(32)));
     const tags: Digest[] = [], notes: Hex[] = [], outputs: Hex[] = [], signatures: [string, string][] = [], publish: (() => void)[] = [];
-    let sum = 0n, paidFee = 0n;
+    let sum = 0n, paidFee = 0n, permit: Permit | undefined;
     for (const { consumed, created } of body.resources) {
       const r = decode((consumed ?? created).resource), resource = Resource.decode(r);
       if (consumed) {
@@ -154,7 +160,11 @@ export class Fake implements Chain {
         sum += r.quantity;
         const w = consumed.witnessData.TokenTransferPersistent;
         if (w) signatures.push([w.senderAuthorizationVerifyingKey, w.senderAuthorizationSignature]);
-        else assert(consumed.witnessData.TokenTransferEphemeralWrap && r.isEphemeral, "unknown source");
+        else {
+          const wrap = consumed.witnessData.TokenTransferEphemeralWrap;
+          assert(wrap && r.isEphemeral, "unknown source");
+          permit = { nonce: BigInt(bytesToHex(b64(wrap.permit2Data.nonce))), deadline: wrap.permit2Data.deadline, owner: wrap.senderWalletAddress, token: wrap.tokenContractAddress, amount: r.quantity };
+        }
       } else {
         const commitment = resource.commitment();
         tags.push(commitment as Digest);
@@ -171,7 +181,7 @@ export class Fake implements Chain {
     const root = new ActionTree(tags).root().toBytes();
     for (const [key, signature] of signatures) new AuthorityVerifyingKey(key33(key)).verify("TokenTransferAuthorization", root, AuthoritySignature.fromBytes(b64(signature)));
     if (signatures.length) assert(paidFee >= this.#fee(body), "fee too low");
-    return { hash, notes, outputs, publish: () => publish.forEach((p) => p()) };
+    return { hash, notes, outputs, ...(permit ? { permit } : {}), publish: () => publish.forEach((p) => p()) };
   }
 
   addNote(r: EncodedResource, x: { discovery: string; encryption: Uint8Array; token: Hex; hash?: Hex; forwarder?: Hex; contract?: Hex }) {

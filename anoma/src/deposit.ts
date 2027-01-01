@@ -1,6 +1,6 @@
 // Moves public USDC or USDT from the agent's BNB wallet into its private balance.
 
-import { TransferBuilder, type Parameters, type UserKeyring } from "@anomaorg/anoma-app-sdk";
+import { NullifierKey, TransferBuilder, type Parameters, type UserKeyring } from "@anomaorg/anoma-app-sdk";
 import type { Token } from "@scrip/core";
 import { hexToBytes, keccak256, pad, stringToBytes, toBytes, type Hex, type LocalAccount } from "viem";
 import { BNB } from "./bnb.ts";
@@ -25,6 +25,8 @@ const types = {
 
 export interface Deposit {
   parameters: Parameters;
+  /** Nullifier of the private note it creates, to recognise the money when it arrives. */
+  note: Hex;
   permit: { token: Hex; amount: bigint; nonce: bigint; deadline: bigint; root: Hex; signature: Hex };
 }
 
@@ -55,5 +57,6 @@ export async function buildDeposit(x: { id: string; token: Token; amount: bigint
     token,
     x.keyring,
   );
-  return { parameters, permit: { token, amount: x.amount, nonce, deadline, root, signature } };
+  const note: Hex = `0x${mint.createdResource.nullifier(new NullifierKey(x.keyring.nullifierKeyPair.nk)).toHex().replace(/^0x/, "").toLowerCase()}`;
+  return { parameters, note, permit: { token, amount: x.amount, nonce, deadline, root, signature } };
 }

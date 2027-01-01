@@ -6,14 +6,15 @@ An entry for the BNB Chain Privacy Hackathon, AnomaPay track. The full plan is i
 
 ## Status
 
-Early. Three parts exist: the decision core, which works out what is due and whether to pay it; the contract that limits how much money the agent can reach; and the client that sends payments through AnomaPay. **No real payment has been sent yet**, and nothing is deployed.
+Early. The agent, its rules, the contract that limits it and the AnomaPay client all exist and run from a terminal. There is no dashboard yet. **No real payment has been sent yet**, and nothing is deployed.
 
 | Part | State |
 | --- | --- |
 | Schedules, limits, scam checks, double-payment guard (`core/`) | Built and tested |
 | Allowance contract (`contracts/`) | Built and tested, not deployed, not audited |
 | AnomaPay client (`anoma/`) | Built and tested against a local stand-in. Not yet tried with the real service, which needs access from Heliax |
-| Agent, dashboard | Not started |
+| Agent (`agent/`) | Built and tested. Its BNB side is tested on a local copy of mainnet; its AnomaPay side only on the local stand-in |
+| Dashboard, invoice reading by AI | Not started |
 
 ## Try it
 
@@ -24,6 +25,8 @@ You need Node.js 22.18 or newer.
 3. `npm test` runs all the tests. The first run downloads the Solidity compiler. One test simulates 2,000 runs on an unreliable network and checks that no payment is ever made twice.
 4. `npm run test:fork -w contracts` tries the contract on a local copy of BNB mainnet with the real USDC and USDT. It sends nothing to the network.
 5. `npm run test:live -w anoma` checks the client against AnomaPay's real contracts on BNB mainnet. It only reads.
+6. `npm run test:fork -w agent` has the agent draw from the contract and deposit through the real Permit2, on a local copy of BNB mainnet.
+7. `npm run agent -- help` lists the agent's commands.
 
 ## The allowance contract
 
@@ -41,6 +44,17 @@ You need Node.js 22.18 or newer.
 - A transfer is written down before it is sent. If the answer is lost, the payment counts as sent until BNB Chain shows otherwise, and a retry spends one of the same private notes, so only one attempt can go through.
 - "Paid" comes from the chain, not from AnomaPay's server. The contract addresses are fixed in the code, so the server cannot redirect payments.
 - **Unproven:** the exact message format the real server expects. The tests use a local stand-in that does the real signing and encryption but does not create zero-knowledge proofs.
+
+## The agent
+
+Each round, the agent checks what became of earlier payments, decides what is due, pays it, and moves money into the private balance for the coming days. It can be stopped or crash at any point and carry on.
+
+- **Nothing is sent without `--live`.** Without it, `run` only shows what it would do. Limits start at zero, so it pays nothing alone until you set them.
+- You approve a repeating payment once. A new amount or address needs a new approval. Pause, skip, block and cancel work until the moment of sending.
+- Money is moved in round amounts, ahead of time, and payments go out at a different hidden time each day, so payroll totals and paydays do not show on chain.
+- It warns you when money will run out in the next 14 days, or when the allowance is too small.
+- All its keys come from one secret, and its records are encrypted with it. Keep a backup of the secret. **Never restore an old copy of the records:** it would not know about later payments and could pay them again.
+- The decisions are plain rules, tested one by one. No AI model decides whether money moves.
 
 ## Reused from Keel
 

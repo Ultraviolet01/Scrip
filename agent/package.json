@@ -1,0 +1,22 @@
+{
+  "name": "@scrip/agent",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "start": "node src/cli.ts",
+    "test": "node --test \"test/*.test.ts\"",
+    "test:fork": "npm run typecheck --prefix ../contracts && node --test test/fork.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anomaorg/anoma-app-sdk": "2.0.1",
+    "@scrip/anoma": "0.1.0",
+    "@scrip/core": "0.1.0",
+    "viem": "2.53.1"
+  },
+  "devDependencies": {
+    "@foundry-rs/anvil": "1.7.1"
+  }
+}

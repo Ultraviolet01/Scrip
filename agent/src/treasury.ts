@@ -1,0 +1,96 @@
+// The public side on BNB Chain: drawing the allowance and letting Permit2 move it.
+// Each call here that changes something costs BNB for gas.
+
+import { createPublicClient, createWalletClient, erc20Abi, http, maxUint256, parseAbi, type Address, type LocalAccount, type PublicClient, type Transport, type WalletClient } from "viem";
+import { bsc } from "viem/chains";
+import { BNB } from "@scrip/anoma";
+import type { Token } from "@scrip/core";
+
+const allowanceAbi = parseAbi([
+  "function draw(address token, uint256 amount)",
+  "function available(address token) view returns (uint256)",
+  "function agent() view returns (address)",
+  "error NotAgent()", "error IsPaused()", "error LimitExpired()", "error OverLimit(uint256 asked, uint256 left)", "error TooManyDraws()",
+]);
+const permit2Abi = parseAbi(["function nonceBitmap(address owner, uint256 word) view returns (uint256)"]);
+
+/** Enough for a few dozen transactions. */
+export const LOW_GAS = 2n * 10n ** 14n;
+
+export interface Treasury {
+  /** What the agent may draw right now. */
+  available(token: Token): Promise<bigint>;
+  /** Everything in the allowance contract, whether or not the limit allows it today. */
+  held(token: Token): Promise<bigint>;
+  /** Public money in the agent's own wallet. */
+  wallet(token: Token): Promise<bigint>;
+  gas(): Promise<bigint>;
+  /** Whether an earlier transaction of ours is still waiting. */
+  busy(): Promise<boolean>;
+  /** Moves money from the contract to the agent's wallet. Returns once it is there. */
+  draw(token: Token, amount: bigint): Promise<void>;
+  /** Lets Permit2 move this token, if it cannot yet. Each move still needs the agent's signature. */
+  allowPermit2(token: Token, amount: bigint): Promise<void>;
+  /** Whether a permit was used, and the time of the final block that says so, in seconds. */
+  permit(nonce: bigint): Promise<{ used: boolean; asOf: number }>;
+}
+
+export class BnbTreasury implements Treasury {
+  readonly #read: PublicClient;
+  readonly #write: WalletClient<Transport, typeof bsc, LocalAccount>;
+  readonly #allowance: Address | undefined;
+  readonly #me: Address;
+
+  /** Without an allowance contract, the agent uses only what is in its own wallet. */
+  constructor(rpcUrl: string, account: LocalAccount, allowance?: Address) {
+    this.#read = createPublicClient({ chain: bsc, transport: http(rpcUrl) }) as PublicClient;
+    this.#write = createWalletClient({ chain: bsc, transport: http(rpcUrl), account });
+    this.#allowance = allowance;
+    this.#me = account.address;
+  }
+
+  async available(token: Token): Promise<bigint> {
+    if (!this.#allowance) return 0n;
+    const ask = { address: this.#allowance, abi: allowanceAbi } as const;
+    const [left, agent] = await Promise.all([
+      this.#read.readContract({ ...ask, functionName: "available", args: [BNB.tokens[token]] }),
+      this.#read.readContract({ ...ask, functionName: "agent" }),
+    ]);
+    return agent === this.#me ? left : 0n;
+  }
+
+  #balance = (token: Token, of: Address) => this.#read.readContract({ address: BNB.tokens[token], abi: erc20Abi, functionName: "balanceOf", args: [of] });
+  held = async (token: Token): Promise<bigint> => (this.#allowance ? this.#balance(token, this.#allowance) : 0n);
+  wallet = (token: Token): Promise<bigint> => this.#balance(token, this.#me);
+  gas = (): Promise<bigint> => this.#read.getBalance({ address: this.#me });
+
+  async busy(): Promise<boolean> {
+    const count = (blockTag: "latest" | "pending") => this.#read.getTransactionCount({ address: this.#me, blockTag });
+    const [done, all] = await Promise.all([count("latest"), count("pending")]);
+    return all > done;
+  }
+
+  async draw(token: Token, amount: bigint): Promise<void> {
+    if (!this.#allowance) throw new Error("there is no allowance contract to draw from");
+    const { request } = await this.#read.simulateContract({ account: this.#write.account, address: this.#allowance, abi: allowanceAbi, functionName: "draw", args: [BNB.tokens[token], amount] });
+    await this.#mined(await this.#write.writeContract(request));
+  }
+
+  async allowPermit2(token: Token, amount: bigint): Promise<void> {
+    const ask = { address: BNB.tokens[token], abi: erc20Abi } as const;
+    if ((await this.#read.readContract({ ...ask, functionName: "allowance", args: [this.#me, BNB.permit2] })) >= amount) return;
+    const { request } = await this.#read.simulateContract({ ...ask, account: this.#write.account, functionName: "approve", args: [BNB.permit2, maxUint256] });
+    await this.#mined(await this.#write.writeContract(request));
+  }
+
+  async permit(nonce: bigint): Promise<{ used: boolean; asOf: number }> {
+    const block = await this.#read.getBlock({ blockTag: "finalized" });
+    const word = await this.#read.readContract({ address: BNB.permit2, abi: permit2Abi, functionName: "nonceBitmap", args: [this.#me, nonce >> 8n], blockNumber: block.number });
+    return { used: ((word >> (nonce & 255n)) & 1n) === 1n, asOf: Number(block.timestamp) };
+  }
+
+  async #mined(hash: `0x${string}`): Promise<void> {
+    const receipt = await this.#read.waitForTransactionReceipt({ hash, timeout: 90_000 });
+    if (receipt.status !== "success") throw new Error("a BNB Chain transaction was refused");
+  }
+}

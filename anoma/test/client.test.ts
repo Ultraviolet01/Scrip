@@ -270,6 +270,7 @@ test("a deposit arrives as private money, and its permit is fixed by its id", as
   assert.equal(a.permit.nonce, again.permit.nonce);
   assert.notEqual(a.permit.nonce, b.permit.nonce);
   await s.backend.submit(a.parameters);
+  assert.deepEqual((await s.wallet.notes(s.indexer)).map((n) => n.nullifier), [a.note]);
   assert.deepEqual(await s.payer.balance(), { USDC: 0n, USDT: $(25) });
   await assert.rejects(buildDeposit({ id: "z", token: "USDT", amount: 0n, account, keyring: s.wallet.keyring, deadline: 1 }));
 });

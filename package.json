@@ -4,11 +4,12 @@
   "description": "Scrip: private payroll and bill payments on BNB Chain, once or on repeat",
   "type": "module",
   "engines": { "node": ">=22.18" },
-  "workspaces": ["core", "contracts", "anoma"],
+  "workspaces": ["core", "contracts", "anoma", "agent"],
   "scripts": {
     "test": "npm test --workspaces",
     "typecheck": "npm run typecheck --workspaces",
-    "demo": "node core/src/demo.ts"
+    "demo": "node core/src/demo.ts",
+    "agent": "node --disable-warning=ExperimentalWarning --disable-warning=DEP0151 agent/src/cli.ts"
   },
   "devDependencies": {
     "@types/node": "22.20.8",

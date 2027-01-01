@@ -12,7 +12,18 @@ import { ServiceError } from "./http.ts";
 import type { Backend, Indexer } from "./services.ts";
 import { type Note, NotEnough, type Wallet } from "./wallet.ts";
 
-/** Keeps the journal. `save` must not return before the journal is safely stored. */
+/** Nothing is wrong, but this payment has to wait for an earlier transfer to finish. */
+export class Busy extends Error {
+  constructor() {
+    super("an earlier attempt may still land and its note is not free, so nothing is sent yet");
+    this.name = "Busy";
+  }
+}
+
+/**
+ * Keeps the journal. `save` must not return before the journal is safely stored.
+ * If it throws, a new transfer is not sent, so it is also the last place to stop one.
+ */
 export interface Store {
   load(): Promise<Journal>;
   save(journal: Journal): Promise<void>;
@@ -75,7 +86,7 @@ export class Payer {
       const mustSpend = notesToReuse(journal, items.map((i) => i.ref));
       const notes = await this.#free(journal);
       if (mustSpend.some((group) => !notes.some((n) => group.includes(n.nullifier)))) {
-        throw new Error("an earlier attempt may still land and its note is not free, so nothing is sent yet");
+        throw new Busy();
       }
       const network = await backend.network();
       const fee = await this.#fee(items, notes, mustSpend);
