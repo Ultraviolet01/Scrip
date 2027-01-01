@@ -1,7 +1,7 @@
 // The dashboard around its pages: sidebar, notices, forms, and keeping the data fresh.
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent } from "react";
-import { Calendar, Grid, Inbox, List, Pause, Play, Sliders, Wallet } from "./icons.tsx";
+import { Calendar, Gear, Grid, Inbox, List, Pause, Play, Sliders, Wallet } from "./icons.tsx";
 import { NewPayment, PayeeForm } from "./forms.tsx";
 import type { Action } from "./model/act.ts";
 import type { View } from "./model/view.ts";
@@ -10,12 +10,13 @@ import { Approvals } from "./pages/approvals.tsx";
 import { Overview } from "./pages/overview.tsx";
 import { Payments } from "./pages/payments.tsx";
 import { Rules } from "./pages/rules.tsx";
+import { Settings } from "./pages/settings.tsx";
 import { Wallets } from "./pages/wallets.tsx";
 import { ago, cut, DeskContext, longDay, useDesk, type Desk } from "./parts.tsx";
 import { go, usePath } from "./router.ts";
-import { NoServer, SignedOut, signIn, signOut, type Source } from "./source.ts";
+import { NoServer, SignedOut, signIn, type Source } from "./source.ts";
 
-const PAGES: [string, string, ComponentType][] = [["", "Overview", Grid], ["approvals", "Approvals", Inbox], ["payments", "Payments", Calendar], ["activity", "Activity", List], ["rules", "Rules", Sliders], ["wallets", "Wallets", Wallet]];
+const PAGES: [string, string, ComponentType][] = [["", "Overview", Grid], ["approvals", "Approvals", Inbox], ["payments", "Payments", Calendar], ["activity", "Activity", List], ["rules", "Rules", Sliders], ["wallets", "Wallets", Wallet], ["settings", "Settings", Gear]];
 export const REPO = "https://github.com/Ultraviolet01/scrip";
 
 /** On a phone the pages scroll sideways: keep the open one visible. */
@@ -129,6 +130,7 @@ function Page() {
     case "activity": return <Activity key={query.get("q") ?? ""} query={query.get("q") ?? ""} />;
     case "rules": return <Rules />;
     case "wallets": return <Wallets selected={query.get("w")} />;
+    case "settings": return <Settings />;
     default: return <Overview />;
   }
 }
@@ -145,7 +147,7 @@ function Sidebar() {
     <aside className="sidebar">
       <a className="wordmark" href="/">SCRIP</a>
       <div className="company">
-        <span><b>{demo ? "Kora Supply Group" : "Your Scrip"}</b><span className="tag">{demo ? "Demo" : "BNB Chain"}</span></span>
+        <span><b>{v.company ?? "Your Scrip"}</b><span className="tag">{demo ? "Demo" : "BNB Chain"}</span></span>
         <span className="mono">{demo ? "made-up company" : cut(v.addresses.wallet, 8, 6)}</span>
       </div>
       <nav aria-label="Pages">{PAGES.map(([id, label, Icon]) => (
@@ -158,7 +160,6 @@ function Sidebar() {
         <p>{status[2]}</p>
         <button className="btn dark-btn" disabled={busy} onClick={() => act({ do: "pause", paused: !paused }, paused ? "Payments resumed" : "All payments are paused")}>{paused ? <Play size={14} /> : <Pause size={14} />}{paused ? "Resume payments" : "Pause all payments"}</button>
       </div>
-      {!demo && <button className="btn text sign-out" onClick={() => void signOut().finally(() => location.reload())}>Sign out</button>}
     </aside>
   );
 }

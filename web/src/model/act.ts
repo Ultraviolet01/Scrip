@@ -29,6 +29,7 @@ export type Action =
   | { do: "cancel"; id: string }
   | { do: "payee"; id?: string; name: string; address: string }
   | { do: "block"; id: string; blocked: boolean }
+  | { do: "company"; name: string }
   | { do: "limits"; perPayment: string; perDay: string; maxFee: string; roundTo: string; leadDays: number; sendFrom: number; sendTo: number };
 
 const wrong = (message: string): never => {
@@ -96,6 +97,7 @@ export function act(s: State, request: unknown, now: number): string | undefined
       return void owner.savePayee(s, { id: id(), ...person(a) }, now);
     }
     case "block": return void owner.blockPayee(s, id(), yes(a["blocked"], "blocked"), now);
+    case "company": return void owner.setCompany(s, text(a["name"], "the company name", 40), now);
     case "limits": return void owner.setLimits(s, {
       perPaymentCap: money(a["perPayment"], "the limit for one payment"), dailyCap: money(a["perDay"], "the limit for 24 hours"), maxFee: money(a["maxFee"], "the highest fee"), roundTo: money(a["roundTo"], "the rounding"),
       leadDays: whole(a["leadDays"], "days ahead"), sendFrom: whole(a["sendFrom"], "the first hour"), sendTo: whole(a["sendTo"], "the last hour"),

@@ -1,6 +1,6 @@
 // What the owner can do. Each is one change to the records, and leaves a line in the log.
 
-import { addDays, checks, isPayAddress, occurrences, problems, refState, terms, toDay, type Check, type Payee, type Schedule } from "@scrip/core";
+import { addDays, checks, isPayAddress, occurrences, printable, problems, refState, terms, toDay, type Check, type Payee, type Schedule } from "@scrip/core";
 import { formatUnits } from "viem";
 import type { Settings, State } from "./records.ts";
 
@@ -123,6 +123,16 @@ export function setLimits(s: State, x: { perPaymentCap?: bigint; dailyCap?: bigi
   s.settings = next;
   s.policy = { ...s.policy, perPaymentCap, dailyCap };
   for (const [what, from, to] of changes) note(s, now, `${what}: ${from} changed to ${to}`);
+}
+
+/** An empty name takes it away. */
+export function setCompany(s: State, name: string, now = Date.now()): void {
+  const next = printable(name).trim();
+  if (next.length > 40) fail("the company name can have up to 40 characters");
+  if (next === (s.company ?? "")) return;
+  if (next) s.company = next;
+  else delete s.company;
+  note(s, now, next ? `Company name changed to ${next}` : "Company name removed");
 }
 
 /** Turns alerts on, or off when there is nothing given. */

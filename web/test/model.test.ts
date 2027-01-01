@@ -32,6 +32,18 @@ test("a yes to something that has changed since is refused", () => {
   assert.equal(view(s, NOW, where).approvals.length, 1);
 });
 
+test("the company's name is the owner's to set, and empty takes it away", () => {
+  const s = fresh();
+  assert.equal(view(s, NOW, where).company, undefined);
+  act(s, { do: "company", name: "  Kora\u202e Supply\nGroup " }, NOW);
+  assert.equal(view(s, NOW, where).company, "Kora Supply Group");
+  act(s, { do: "company", name: "Kora Supply Group" }, NOW);
+  for (const name of ["x".repeat(41), undefined, 5]) assert.throws(() => act(s, { do: "company", name }, NOW), /company name/);
+  act(s, { do: "company", name: " " }, NOW);
+  assert.equal(view(s, NOW, where).company, undefined);
+  assert.deepEqual(s.log!.map((l) => l.text), ["Company name changed to Kora Supply Group", "Company name removed"]);
+});
+
 test("two people with the same name get different ids", () => {
   const s = fresh();
   act(s, { do: "payee", ...ana }, NOW);

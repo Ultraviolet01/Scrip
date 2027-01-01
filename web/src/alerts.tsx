@@ -1,4 +1,4 @@
-// The alerts card on the Rules page: what Scrip would say, and connecting a Telegram bot.
+// The alerts card on the Settings page: what Scrip would say, and connecting a Telegram bot.
 
 import { useEffect, useState } from "react";
 import { Bell } from "./icons.tsx";

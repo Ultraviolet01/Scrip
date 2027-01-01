@@ -167,8 +167,9 @@ export function createApp({ vault, password, addresses, dist, reader, alerts, no
       }
     }
     if (path === "/api/logout" && req.method === "POST") {
-      await body(req);
-      sessions.delete(fingerprint(tokenOf(req)!));
+      const request = (await body(req)) as { everywhere?: unknown } | null;
+      if (request?.everywhere === true) sessions.clear();
+      else sessions.delete(fingerprint(tokenOf(req)!));
       return send(res, 200, { ok: true }, { "Set-Cookie": cookie(req, "", 0) });
     }
     throw new Refused(404, "there is nothing here");

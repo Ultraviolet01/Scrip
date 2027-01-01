@@ -90,6 +90,16 @@ test("another site cannot make a change", async () => {
   assert.equal((await ask("POST", "/api/act", { do: "pause", paused: false }, { Cookie: cookie, Origin: `http://127.0.0.1:${port}` })).status, 200);
 });
 
+test("signing out everywhere ends every session, and only when asked for", async () => {
+  const second = await signIn();
+  assert.equal((await ask("POST", "/api/logout", { everywhere: "true" }, { Cookie: second })).status, 200);
+  assert.equal((await ask("GET", "/api/view", undefined, { Cookie: cookie })).status, 200);
+  const third = await signIn();
+  assert.equal((await ask("POST", "/api/logout", { everywhere: true }, { Cookie: third, Origin: "https://evil.example" })).status, 403);
+  assert.equal((await ask("POST", "/api/logout", { everywhere: true }, { Cookie: third })).status, 200);
+  for (const c of [cookie, third]) assert.equal((await ask("GET", "/api/view", undefined, { Cookie: c })).status, 401);
+});
+
 test("signing out and time both end a session", async () => {
   const second = await signIn();
   assert.equal((await ask("POST", "/api/logout", {}, { Cookie: cookie })).status, 200);

@@ -33,6 +33,7 @@ export class Demo {
     const first = addDays(today, -42);
     this.#now = this.#sendTime(first);
     const s = this.#state;
+    owner.setCompany(s, "Kora Supply Group", this.#now);
     owner.setLimits(s, { perPaymentCap: usd(700), dailyCap: usd(1500), roundTo: usd(50) }, this.#now);
     for (const [id, name] of PEOPLE) owner.savePayee(s, { id, name, address: madeUpAddress(id) }, this.#now);
     this.#approved("ana-pay", "ana", "Design, weekly pay", 320, "weekly", addDays(first, 5), { critical: true });

@@ -50,4 +50,4 @@ async function call(path: string, body?: unknown): Promise<any> {
 
 export const serverSource: Source = { every: 15_000, load: () => call("/api/view"), act: (a) => call("/api/act", a), read: (r) => call("/api/read", r), alerts: (r) => call("/api/alerts", r) };
 export const signIn = (password: string) => call("/api/login", { password });
-export const signOut = () => call("/api/logout", {});
+export const signOut = (everywhere: boolean) => call("/api/logout", { everywhere });

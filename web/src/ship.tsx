@@ -15,13 +15,13 @@ function Ship() {
       <rect x="270" y="196" width="122" height="12" fill="#d5dfe0" />
       <rect x="322" y="150" width="30" height="46" fill="#0f5d5a" />
       <rect x="322" y="160" width="30" height="7" fill="#c4922e" />
-      <path d="M398 118 V200 M386 132 H410" stroke="#12313b" strokeWidth="3" />
+      <path d="M398 118 V200 M386 132 H410" stroke="var(--hull)" strokeWidth="3" />
       {[0, 1, 2, 3].map((r) => [0, 1, 2, 3, 4, 5].map((c) => <rect key={`${r}-${c}`} x={294 + c * 13} y={226 + r * 26} width="8" height="7" fill={r === 0 ? "#12313b" : "#5b6870"} />))}
       <g>{BOXES.map((b, i) => <rect key={i} x={b.x} y={b.y} width="44" height="22" fill={b.color} />)}</g>
       <g className="sealed">
         {BOXES.map((b, i) => <g key={i}><rect x={b.x} y={b.y} width="44" height="22" fill="#9db0b5" /><path d={`M${b.x + 8} ${b.y + 4}v14M${b.x + 15} ${b.y + 4}v14M${b.x + 29} ${b.y + 4}v14M${b.x + 36} ${b.y + 4}v14`} stroke="#82989e" /></g>)}
       </g>
-      <path d="M250 356 L1192 324 L1150 504 L264 506 Z" fill="#12313b" />
+      <path d="M250 356 L1192 324 L1150 504 L264 506 Z" fill="var(--hull)" />
       <path d="M262 380 L1180 352" stroke="#25454f" strokeWidth="1.5" />
       <rect x="264" y="492" width="886" height="12" fill="#0b5c55" />
       <text x="1052" y="398" fill="#fff" fontFamily={SERIF} fontWeight="600" fontSize="24" letterSpacing="3">SCRIP</text>
@@ -41,7 +41,7 @@ const Waves = ({ y, offset = 0, speed }: { y: number; offset?: number; speed: st
 
 const Compass = () => (
   <g className="compass" transform="translate(1290 150)">
-    <text y="-52" textAnchor="middle" fill="#5f7378" stroke="none" fontFamily={SERIF} fontWeight="600" fontSize="15">N</text>
+    <text y="-52" textAnchor="middle" fill="var(--muted)" stroke="none" fontFamily={SERIF} fontWeight="600" fontSize="15">N</text>
     <circle r="40" /><circle r="32" />
     {Array.from({ length: 24 }, (_, i) => <path key={i} d="M0 -32V-40" transform={`rotate(${i * 15})`} />)}
     <path d="M-46 0H46M0 -46V46" />
@@ -51,13 +51,13 @@ const Compass = () => (
 
 const Sea = () => (
   <>
-    <g stroke="#e3e9e9">{[120, 330, 540, 750, 960, 1170, 1380].map((x) => <line key={x} x1={x} x2={x} y1="0" y2="430" />)}<path d="M0 150H1440M0 300H1440" /></g>
+    <g stroke="var(--sky-line)">{[120, 330, 540, 750, 960, 1170, 1380].map((x) => <line key={x} x1={x} x2={x} y1="0" y2="430" />)}<path d="M0 150H1440M0 300H1440" /></g>
     <Compass />
-    <rect y="430" width="1440" height="210" fill="#cadbe0" />
-    <path d="M0 430H1440" stroke="#93b3bc" strokeWidth="2" />
+    <rect y="430" width="1440" height="210" fill="var(--far-sea)" />
+    <path d="M0 430H1440" stroke="var(--sea-edge)" strokeWidth="2" />
     <Waves y={452} offset={20} speed="fast" />
     <Ship />
-    <rect y="500" width="1440" height="154" fill="#b3cfd6" opacity="0.92" />
+    <rect y="500" width="1440" height="154" fill="var(--sea)" opacity="0.92" />
     <Waves y={506} speed="mid" />
     <Waves y={560} offset={35} speed="back" />
     <Waves y={620} speed="slow" />

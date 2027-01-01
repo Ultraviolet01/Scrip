@@ -78,10 +78,11 @@ npm run web                    # then open http://127.0.0.1:4700/app
 - The dashboard changes the agent's records and never sends money itself. The agent runs separately.
 - It answers only on your own computer unless you set `HOST`. To reach it from elsewhere, put it behind https; it refuses to sign in without it. Whoever has the password can approve payments.
 - It loads nothing from other sites, not even fonts, so no one else learns that you use it.
+- **Settings** has your company's name (only you see it), light or dark colours, alerts, signing out on every device, an export of everything Scrip did, and what it is connected to. Spending limits are under **Rules**.
 
 ### Alerts
 
-Scrip can write to you on Telegram when it needs you: a payment waits for your approval, keeps failing or is late, money is running low, the allowance is too small, or it cannot read your balances. To turn it on, make a bot with Telegram's @BotFather and paste its token under **Rules**.
+Scrip can write to you on Telegram when it needs you: a payment waits for your approval, keeps failing or is late, money is running low, the allowance is too small, or it cannot read your balances. To turn it on, make a bot with Telegram's @BotFather and paste its token under **Settings**.
 
 - **No message says who is paid, how much or for what,** because Telegram can read what bots send. It does learn that you use Scrip and when Scrip needs you.
 - You hear about an approval the day before it is due. An open problem is repeated once a day, and messages only come in your sending hours.
@@ -108,6 +109,6 @@ In **New payment**, choose an invoice and Scrip fills in the form. You check it,
 
 ## Reused from Keel
 
-Scrip is a new product by the author of [Keel](https://github.com/Ultraviolet01/keel), an AI treasury agent on NEAR. `core/src/steer.ts` (spotting invoice text that tries to influence the checker) is ported from it. The dashboard follows Keel's design by the same author: its colours, type, page layouts, icons and the ship on the website. Telling the owner what needs them follows Keel's email alerts and is written anew. Having an AI only fill in the form is Keel's idea too; reading invoices without one is new. The pay, ask or refuse approach, the 25% jump rule and month-end dates follow its ideas and are written anew. Weekly schedules, one-time approval, lookalike names in plain code and the private double-payment guard are new.
+Scrip is a new product by the author of [Keel](https://github.com/Ultraviolet01/keel), an AI treasury agent on NEAR. `core/src/steer.ts` (spotting invoice text that tries to influence the checker) is ported from it. The dashboard follows Keel's design by the same author: its light and dark colours, type, page layouts, icons and the ship on the website. Telling the owner what needs them follows Keel's email alerts and is written anew. Having an AI only fill in the form is Keel's idea too; reading invoices without one is new. The pay, ask or refuse approach, the 25% jump rule and month-end dates follow its ideas and are written anew. Weekly schedules, one-time approval, lookalike names in plain code and the private double-payment guard are new.
 
 Parts of this project are written with an AI coding agent (Claude Code).

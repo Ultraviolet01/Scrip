@@ -89,6 +89,8 @@ export interface Change {
 }
 
 export interface State {
+  /** The owner's name for their company. Only the dashboard shows it. */
+  company?: string;
   payees: Payee[];
   schedules: Schedule[];
   answers: Record<string, OwnerAnswer>;

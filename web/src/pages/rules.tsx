@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { Alerts } from "../alerts.tsx";
 import { Pause, Play } from "../icons.tsx";
 import { capital, count, cut, Head, Pill, plain, useDesk } from "../parts.tsx";
 
@@ -58,7 +57,6 @@ export function Rules() {
           {!v.payees.length && <p className="empty">Nobody yet. Ask the person you want to pay for their AnomaPay Pay Address.</p>}
         </section>
       </div>
-      <Alerts />
       <section className="dark">
         <div>
           <h2>What Scrip can and cannot do</h2>

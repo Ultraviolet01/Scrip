@@ -92,6 +92,7 @@ export interface Row {
 
 export interface View {
   now: number;
+  company?: string;
   addresses: Addresses;
   agent: { at?: number; live: boolean; running: boolean; paused: boolean };
   limits: { perPayment: bigint; perDay: bigint; usedToday: bigint } & Settings;
@@ -221,7 +222,7 @@ export function view(s: State, now: number, addresses: Addresses): View {
   });
 
   return {
-    now, addresses,
+    now, addresses, ...(s.company ? { company: printable(s.company) } : {}),
     agent: { ...(s.report ? { at: s.report.at } : {}), live: Boolean(s.report?.live), running: Boolean(s.report && now - s.report.at < QUIET_MS), paused: s.policy.paused },
     limits: { perPayment: s.policy.perPaymentCap, perDay: s.policy.dailyCap, usedToday: spentAlone(s.journal, now), ...s.settings },
     money, ...(s.report?.gas === undefined ? {} : { gas: s.report.gas }), token, known, total: totalOf(money.USDC) + totalOf(money.USDT), forecast, ...(short ? { short } : {}),
