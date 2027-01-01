@@ -1,8 +1,8 @@
 // Everything the agent remembers: one encrypted record in a SQLite file.
 //
 // SQLite makes each change all-or-nothing, flushes it to disk before going on, and
-// keeps two processes from changing it at once. Never restore an old copy of the
-// file: it would not know about later payments.
+// keeps two processes from changing it at once. An old copy of the file does not
+// know about later payments; the agent checks for that before it pays.
 
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";

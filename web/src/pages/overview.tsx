@@ -15,7 +15,7 @@ export function Overview() {
   const recent = v.history.filter((r) => r.kind !== "change").slice(0, open || held.length ? 3 : 5);
   return (
     <>
-      <Head title="Overview" sub={`${longDay(v.now)}${v.short ? ", money runs short ahead" : ""}${open ? `, ${count(open, "item")} ${open === 1 ? "needs" : "need"} you` : ", nothing needs you"}`}>
+      <Head title="Overview" sub={`${longDay(v.now)}${v.short ? ", money runs short ahead" : ""}${open ? `, ${count(open, "item")} ${open === 1 ? "needs" : "need"} you` : v.concerns.length ? "" : ", nothing needs you"}`}>
         <Search />
         <button className="btn" onClick={() => exportCsv(v.history)} disabled={!v.history.length}>Export</button>
         <button className="btn primary" onClick={() => newPayment()}>New payment</button>

@@ -5,7 +5,8 @@ import { createHmac } from "node:crypto";
 import { decideRound, forecast, terms, toDay, type Decision, type Item, type Journal, type Token } from "@scrip/core";
 import { Busy, isPayAddress, NotEnough, Payer, type Backend, type Chain, type Indexer, type Store, type Wallet } from "@scrip/anoma";
 import type { LocalAccount } from "viem";
-import type { Money, Report, State } from "./records.ts";
+import { markOutdated } from "./owner.ts";
+import { OUTDATED, type Money, type Report, type State } from "./records.ts";
 import type { Vault } from "./state.ts";
 import { arriving, settleDeposits, topUp, type TopUp } from "./topup.ts";
 import type { Treasury } from "./treasury.ts";
@@ -85,7 +86,13 @@ export class Agent {
       await attempt("checking earlier payments", async () => concerns.push(...(await payer.settle())));
       await attempt("checking earlier deposits", () => settleDeposits(top));
     }
-    let free = await attempt("reading the private balance", () => payer.balance());
+    let free = await attempt("reading the private balance", async () => {
+      // Old records would pay again what was paid since, so without this check nothing is paid.
+      const before = new Set(vault.load().before), unknown = live ? (await payer.unknown()).filter((n) => !before.has(n)) : [];
+      if (unknown.length) vault.update((s) => markOutdated(s, unknown, this.#now()));
+      return payer.balance();
+    });
+    if (vault.load().outdated) concerns.push(OUTDATED);
     const decisions = this.#decide(vault.load(), free);
 
     if (live && free) {

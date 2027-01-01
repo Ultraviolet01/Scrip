@@ -1,0 +1,18 @@
+# Only what the server runs goes into the image. Never the records or any keys.
+*
+!package.json
+!package-lock.json
+!core
+!contracts/package.json
+!anoma
+!agent
+!web
+**/node_modules
+**/dist
+**/test
+**/*.test.ts
+**/*.db
+**/*.db-*
+**/*.db.lock
+**/.env*
+**/*.log

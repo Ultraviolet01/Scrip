@@ -90,12 +90,21 @@ export function pause(s: State, scheduleId: string | undefined, paused: boolean,
   const what = paused ? "Paused" : "Resumed";
   if (scheduleId === undefined) {
     s.policy.paused = paused;
+    if (!paused) delete s.outdated;
     note(s, now, `${what} all payments`);
   } else {
     const x = scheduleOf(s, scheduleId);
     x.paused = paused;
     note(s, now, `${what} ${title(s, x)}`);
   }
+}
+
+/** For the agent, not the owner: payments were made that these records do not know. */
+export function markOutdated(s: State, unknown: string[], now: number): void {
+  s.before = [...(s.before ?? []), ...unknown];
+  s.outdated = true;
+  s.policy.paused = true;
+  note(s, now, "Scrip paused all payments, because its records are older than payments already made");
 }
 
 export function cancel(s: State, scheduleId: string, now = Date.now()): void {

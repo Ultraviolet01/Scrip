@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { openAlerts } from "../src/alerts.ts";
 import { keepGoing } from "../src/loop.ts";
 import * as owner from "../src/owner.ts";
 import { $, at, DAY, fake, HOUR, setup } from "./setup.ts";
@@ -150,4 +151,56 @@ test("a round that breaks off does not end the agent", async () => {
     return 60_000;
   }, 1, (line) => log.push(line));
   assert.deepEqual([rounds, log], [3, Array(2).fill("this round broke off and is tried again: database or disk is full")]);
+});
+
+test("an old copy of the records is noticed before anything is paid twice", async () => {
+  const s = await setup("2027-01-08");
+  await s.fund(1000);
+  s.add("pay", "ana", 100, "weekly", "2027-01-08", { end: { after: 3 } });
+  const old = s.vault.load();
+  await s.live(3);
+  assert.deepEqual(await s.gained(), [$(100), 0n]);
+
+  s.vault.update((st) => void Object.assign(st, old)); // restored from yesterday's backup
+  const r = await s.live(4);
+  assert.deepEqual([await s.gained(), s.vault.load().policy.paused], [[$(100), 0n], true]);
+  assert.match(r.concerns.join(), /records are older than payments already made/);
+  assert.deepEqual(openAlerts(s.vault.load(), s.clock.now).map((a) => a.kind), ["outdated"]);
+
+  s.vault.update((st) => { owner.skip(st, "pay", "pay:2027-01-08", s.clock.now); owner.pause(st, undefined, false, s.clock.now); });
+  assert.deepEqual((await s.live(3)).concerns, [], "told once; resuming is the answer");
+  s.clock.now = at("2027-01-15");
+  await s.live(3);
+  assert.deepEqual(await s.gained(), [$(200), 0n]);
+});
+
+test("an old copy from the middle of a payment is noticed too", async () => {
+  const s = await setup("2027-01-08");
+  await s.fund(1000);
+  s.add("pay", "ana", 100, "once", "2027-01-08");
+  fake.mode = "fail";
+  await s.live(2);
+  const old = s.vault.load();
+  assert.deepEqual(states(s), ["failed"]);
+  fake.mode = "ok";
+  await s.live(4); // the retry spends the same note and lands
+  assert.deepEqual([await s.gained(), states(s)], [[$(100), 0n], ["failed", "settled"]]);
+  s.vault.update((st) => void Object.assign(st, old));
+  await s.fund(1000);
+  await s.live(6);
+  assert.deepEqual([await s.gained(), s.vault.load().outdated], [[$(100), 0n], true]);
+});
+
+test("when the check cannot be made, nothing is paid", async () => {
+  const s = await setup("2027-01-08");
+  await s.fund(1000);
+  s.add("pay", "ana", 100, "once", "2027-01-08");
+  const { spent } = s.wallet;
+  s.wallet.spent = async () => { throw new Error("no answer"); };
+  const r = await s.live(2);
+  assert.match(r.concerns.join(), /private balance: no answer/);
+  assert.deepEqual(states(s), []);
+  s.wallet.spent = spent;
+  await s.live(2);
+  assert.deepEqual(await s.gained(), [$(100), 0n]);
 });

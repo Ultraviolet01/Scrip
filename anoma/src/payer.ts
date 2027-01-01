@@ -76,6 +76,16 @@ export class Payer {
   }
 
   /**
+   * Notes of ours that were spent by something the journal does not know. Every transfer is written down
+   * first, so there are none, unless the journal is an old copy or another agent uses the same keys.
+   */
+  async unknown(): Promise<Hex[]> {
+    const spent = await this.#o.wallet.spent(this.#o.indexer);
+    const known = new Set((await this.#o.store.load()).filter((t) => !t.dead).flatMap((t) => t.notes));
+    return [...spent].filter((n) => !known.has(n));
+  }
+
+  /**
    * Sends payments in one token as one transfer. Returns once the service has it,
    * or once it is clear that it may or may not have it; `settle` finds out which.
    */

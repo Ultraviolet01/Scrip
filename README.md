@@ -14,7 +14,7 @@ Early. The agent, its rules, the contract that limits it, the AnomaPay client an
 | Allowance contract (`contracts/`) | Built and tested, not deployed, not audited |
 | AnomaPay client (`anoma/`) | Built and tested against a local stand-in. Not yet tried with the real service, which needs access from Heliax |
 | Agent (`agent/`) | Built and tested. Its BNB side is tested on a local copy of mainnet; its AnomaPay side only on the local stand-in |
-| Website, dashboard and in-browser demo (`web/`) | Built and tested, not hosted yet |
+| Website, dashboard and in-browser demo (`web/`) | Built and tested. Ready to host ([steps](docs/HOSTING.md)), not hosted yet |
 | Alerts on your phone, through Telegram | Built, checked against Telegram's documentation and tested against a local stand-in. Not yet tried with a real bot |
 | Invoice reading in the browser | Built and tested |
 | Invoice reading by Claude, for photos and scans (optional) | Built and tested against a local stand-in. Not yet tried with the real service |
@@ -58,7 +58,7 @@ Each round, the agent checks what became of earlier payments, decides what is du
 - You approve a repeating payment once. A new amount or address needs a new approval. Pause, skip, block and cancel work until the moment of sending.
 - Money is moved in round amounts while there is enough, ahead of time, and payments go out at a different hidden time each day, so payroll totals and paydays do not show on chain.
 - It warns you when money will run out in the next 14 days, or when the allowance is too small.
-- All its keys come from one secret, and its records are encrypted with it. Keep a backup of the secret. **Never restore an old copy of the records:** it would not know about later payments and could pay them again.
+- All its keys come from one secret, and its records are encrypted with it. Keep a backup of the secret. **Do not restore an old copy of the records:** it does not know about later payments. If it happens anyway, the agent notices that private money was spent without a record of it, pauses everything and tells you before it pays anything again.
 - The decisions are plain rules, tested one by one. No AI model decides whether money moves.
 
 ## The dashboard
@@ -76,7 +76,7 @@ npm run web                    # then open http://127.0.0.1:4700/app
 - Add people and payments, approve or turn down, change limits, pause everything, see what was paid and when money runs out, and export it all to a spreadsheet.
 - Each approval shows why Scrip asks and what it checked. If something looks like a scam, you must confirm you checked with the payee before you can approve.
 - The dashboard changes the agent's records and never sends money itself. The agent runs separately.
-- It answers only on your own computer unless you set `HOST`. To reach it from elsewhere, put it behind https; it refuses to sign in without it. Whoever has the password can approve payments.
+- It answers only on your own computer unless you set `HOST`. To reach it from elsewhere, put it behind https; it refuses to sign in without it. Whoever has the password can approve payments. [Hosting](docs/HOSTING.md) has a ready setup that runs the dashboard and the agent on one small server.
 - It loads nothing from other sites, not even fonts, so no one else learns that you use it.
 - **Settings** has your company's name (only you see it), light or dark colours, alerts, signing out on every device, an export of everything Scrip did, and what it is connected to. Spending limits are under **Rules**.
 

@@ -18,7 +18,7 @@ const REPEAT_MS = 24 * HOUR_MS;
 export interface Alert {
   /** The same problem keeps the same key, so it is not told again every round. */
   key: string;
-  kind: "approval" | "failing" | "late" | "money" | "allowance" | "gas" | "blind" | "stopped";
+  kind: "approval" | "failing" | "late" | "money" | "allowance" | "gas" | "blind" | "stopped" | "outdated";
   /** Not repeated the next day. */
   once?: boolean;
   /** For money: it runs out within days, not weeks. */
@@ -28,6 +28,7 @@ export interface Alert {
 /** Everything that needs the owner now. Approvals count from the day before they are due. */
 export function openAlerts(s: State, now: number): Alert[] {
   const r = s.report;
+  if (s.outdated) return [{ key: "outdated", kind: "outdated" }];
   // A preview pays nothing, so nothing can be late or fail. And whoever pressed pause knows.
   if (!r?.live || s.policy.paused) return [];
   const today = toDay(now), tomorrow = addDays(today, 1);
@@ -74,6 +75,7 @@ export function alertText(alerts: readonly Alert[]): string {
   const n = (kind: Alert["kind"]) => alerts.filter((a) => a.kind === kind).length;
   const count = (kind: Alert["kind"], one: string, many: string) => n(kind) > 0 && (n(kind) === 1 ? `1 payment ${one}` : `${n(kind)} payments ${many}`);
   const lines = [
+    n("outdated") > 0 && "Its records are older than payments it already made, so it paused everything",
     n("stopped") > 0 && "It has stopped running, so nothing is being paid",
     n("blind") > 0 && "It could not read your balances for over an hour, so nothing is being paid",
     count("approval", "waits for your approval", "wait for your approval"),

@@ -49,6 +49,8 @@ export interface Report {
   blindSince?: number;
 }
 
+export const OUTDATED = "these records are older than payments already made, as after restoring an old copy, so everything is paused. Ask your payees what arrived, skip the payments that were already made, and then resume";
+
 /** How the concerns begin that only the owner can solve. */
 export const CONCERNS = { allowance: "the allowance does not cover", gas: "the agent's wallet is low on BNB" } as const;
 
@@ -99,6 +101,10 @@ export interface State {
   journal: Journal;
   deposits: DepositRecord[];
   report?: Report;
+  /** These records are older than payments already made. Everything stays paused until the owner resumes. */
+  outdated?: boolean;
+  /** Notes spent by payments these records do not know, once the owner has been told. */
+  before?: string[];
   /** Missing: alerts are off. */
   alerts?: AlertSettings;
   /** The owner's last changes, oldest first. */

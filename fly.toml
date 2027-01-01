@@ -1,0 +1,40 @@
+# One company's own Scrip: dashboard and agent on one small server. Steps in docs/HOSTING.md.
+# The app's name is given on the command line, because it is yours to choose.
+
+primary_region = "ams"
+kill_signal = "SIGTERM"
+kill_timeout = "60s" # a round that has begun may finish
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  SCRIP_AGENT = "off" # then "preview", which sends nothing, and only then "live"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  auto_stop_machines = "off" # it has to pay while nobody is looking
+  auto_start_machines = false
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    grace_period = "20s"
+    interval = "30s"
+    timeout = "5s"
+    method = "GET"
+    path = "/"
+
+# The records. Exactly one server may use them: two would each miss what the other pays.
+[[mounts]]
+  source = "scrip_data"
+  destination = "/data"
+  initial_size = "1gb"
+  snapshot_retention = 5
+
+[[restart]]
+  policy = "always"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

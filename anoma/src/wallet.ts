@@ -66,6 +66,11 @@ export class Wallet {
     return mine.filter((n) => !spent.has(n.nullifier));
   }
 
+  /** Nullifiers of the notes this keyring had and has spent. */
+  async spent(indexer: Indexer): Promise<Set<Hex>> {
+    return indexer.spent((await this.#received(indexer)).map((n) => n.nullifier));
+  }
+
   /** The transaction that gave this keyring one of these notes, by their tags. A transfer's own change proves that it landed. */
   async arrival(outputs: Hex[], indexer: Indexer): Promise<Hex | undefined> {
     return (await this.#received(indexer)).find((n) => outputs.includes(n.tag))?.txHash;
