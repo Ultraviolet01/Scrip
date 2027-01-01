@@ -27,9 +27,15 @@ export interface Transfer {
   items: Item[];
   /** Nullifiers of the private notes this transfer spends. Never changed once set. */
   notes: string[];
+  /** Tags of the notes it creates. Seeing one on chain proves that this very attempt landed. */
+  outputs: string[];
   status: "prepared" | "sent" | "settled" | "failed";
   createdAt: number;
   attempts: number;
+  /** The proving service's id for it. */
+  requestId?: string;
+  /** Something else spent one of its notes, so it can never land. */
+  dead?: boolean;
   txHash?: string;
   error?: string;
 }
@@ -50,18 +56,21 @@ export function refState(journal: Journal, ref: string): RefState {
 
 export const failures = (journal: Journal, ref: string): number => journal.filter((t) => t.status === "failed" && has(t, ref)).length;
 
-/** Failed attempts at a payment that could still land, because none of their notes is known to be spent. */
-function liveFailures(journal: Journal, ref: string): Transfer[] {
+/** Transfers whose outcome can still change: in flight, or failed but able to land. */
+export function unresolved(journal: Journal): Transfer[] {
   const spent = journal.filter((t) => t.status === "settled").flatMap((t) => t.notes);
-  return journal.filter((t) => t.status === "failed" && has(t, ref) && !share(t.notes, spent));
+  return journal.filter((t) => inFlight(t) || (t.status === "failed" && !t.dead && !share(t.notes, spent)));
 }
+
+/** Failed attempts at a payment that could still land, because none of their notes is known to be spent. */
+const liveFailures = (journal: Journal, ref: string): Transfer[] => unresolved(journal).filter((t) => t.status === "failed" && has(t, ref));
 
 /** For each earlier attempt that could still land, the notes to pick from: a new attempt must spend one of each. */
 export const notesToReuse = (journal: Journal, refs: string[]): string[][] =>
   [...new Set(refs.flatMap((r) => liveFailures(journal, r)))].map((t) => t.notes);
 
 /** Records a transfer before it is sent. Throws if it could pay anything twice. */
-export function prepare(journal: Journal, t: { id: string; items: Item[]; notes: string[]; now: number }): Journal {
+export function prepare(journal: Journal, t: { id: string; items: Item[]; notes: string[]; outputs?: string[]; now: number }): Journal {
   const refs = t.items.map((i) => i.ref);
   if (!refs.length) throw new Error("a transfer needs at least one payment");
   if (!t.notes.length) throw new Error("a transfer must spend at least one note");
@@ -78,7 +87,7 @@ export function prepare(journal: Journal, t: { id: string; items: Item[]; notes:
   if (notesToReuse(journal, refs).some((notes) => !share(notes, t.notes))) {
     throw new Error("an earlier attempt could still land; the new one must spend one of the same notes");
   }
-  return [...journal, { id: t.id, items: t.items, notes: t.notes, status: "prepared", createdAt: t.now, attempts: 0 }];
+  return [...journal, { id: t.id, items: t.items, notes: t.notes, outputs: t.outputs ?? [], status: "prepared", createdAt: t.now, attempts: 0 }];
 }
 
 function change(journal: Journal, id: string, allowed: Transfer["status"][], patch: (t: Transfer) => Partial<Transfer>): Journal {
@@ -91,6 +100,12 @@ function change(journal: Journal, id: string, allowed: Transfer["status"][], pat
 /** Call just before each send. Sending again is safe: the notes are the same. */
 export const markSent = (journal: Journal, id: string): Journal =>
   change(journal, id, ["prepared", "sent"], (t) => ({ status: "sent", attempts: t.attempts + 1 }));
+
+export const recordRequest = (journal: Journal, id: string, requestId: string): Journal => change(journal, id, ["sent"], () => ({ requestId }));
+
+/** For when the chain shows that one of its notes went to something else. */
+export const markDead = (journal: Journal, id: string, error: string): Journal =>
+  change(journal, id, ["prepared", "sent", "failed"], () => ({ status: "failed", dead: true, error }));
 
 export const markFailed = (journal: Journal, id: string, error: string): Journal =>
   change(journal, id, ["prepared", "sent"], () => ({ status: "failed", error }));

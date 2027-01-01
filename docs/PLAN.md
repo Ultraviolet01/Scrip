@@ -80,6 +80,7 @@ Allowance contract (BNB, public)  --capped release-->  Agent's wallet
 | The public | The company's funding, the releases, and the agent's deposits. **Not** who was paid or how much each got |
 | AnomaPay's proving service | Sender, receiver, token and amount, temporarily. It cannot spend the money |
 | AnomaPay's indexer | The key that finds incoming notes; it cannot spend or decrypt amounts |
+| The BNB Chain node we ask | Which private notes we check, so it can link those payments to us. Not who was paid or how much. A company can use its own node |
 | Scrip's server | Payees, schedules and the agent's key: it has to pay while the owner is offline. Stored encrypted |
 | The AI check | Only what it needs. Lookalike and amount checks run as plain code first, so names and salaries are not sent by default |
 

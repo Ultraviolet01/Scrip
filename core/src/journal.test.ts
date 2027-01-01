@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { at, usd } from "./fixtures.ts";
-import { failures, markFailed, markSent, markSettled, notesToReuse, prepare, refState, spentAlone, type Item, type Journal } from "./journal.ts";
+import { failures, markDead, markFailed, markSent, markSettled, notesToReuse, prepare, refState, spentAlone, unresolved, type Item, type Journal } from "./journal.ts";
 
 const item = (ref: string, x: Partial<Item> = {}): Item => ({
   ref, scheduleId: ref.split(":")[0]!, payeeId: "ada", address: "a", amount: usd(10), token: "USDC", due: "2027-01-15", ownerApproved: false, ...x,
@@ -49,6 +49,15 @@ test("an attempt that looked failed but landed closes the payment and kills its 
   assert.equal(refState(j, "x"), "settled");
   assert.equal(j.find((t) => t.id === "t2")?.status, "failed");
   assert.throws(() => markSettled(j, "t2", "0x2"), /both cannot have landed/);
+});
+
+test("an attempt whose note went elsewhere is dead, so any note will do for the retry", () => {
+  let j = markFailed(send([], "t1", ["x"], ["n1"]), "t1", "timeout");
+  assert.deepEqual(unresolved(j).map((t) => t.id), ["t1"]);
+  j = markDead(j, "t1", "note spent elsewhere");
+  assert.deepEqual(unresolved(j), []);
+  send(j, "t2", ["x"], ["n9"]);
+  assert.throws(() => markDead(markSettled(send(j, "t2", ["x"], ["n9"]), "t2", "0x"), "t2", "no"), /is settled/);
 });
 
 test("one note cannot be promised to two payments", () => {
