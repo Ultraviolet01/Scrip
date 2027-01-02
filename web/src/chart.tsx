@@ -13,7 +13,7 @@ function step(range: number): number {
   return [1, 2, 2.5, 5, 10].map((m) => m * size).find((s) => s >= raw)!;
 }
 
-export function ForecastChart({ view }: { view: View }) {
+export function Forecast({ view }: { view: View }) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
   const [at, setAt] = useState<number | null>(null);
@@ -49,14 +49,14 @@ export function ForecastChart({ view }: { view: View }) {
           onPointerLeave={() => setAt(null)}>
           {ticks.map((t) => (
             <g key={t}>
-              <line x1={LEFT} x2={width - RIGHT} y1={y(t)} y2={y(t)} className={t === 0 ? "zero" : "gridline"} />
+              <line x1={LEFT} x2={width - RIGHT} y1={y(t)} y2={y(t)} className={t === 0 ? "base" : "rule"} />
               <text x={LEFT - 10} y={y(t) + 4} textAnchor="end">{axis(t)}</text>
             </g>
           ))}
-          <path d={`${line}V${y(0)}H${x(0)}Z`} className="area" />
-          {points.map((q, i) => i % every === 0 && <text key={q.day} x={x(i) + slot / 2} y={H - 6} textAnchor="middle">{day(q.day)}</text>)}
-          {p && <rect x={x(at!)} y={TOP} width={slot} height={H - TOP - BOTTOM} className="band" />}
-          <path d={line} className="line" />
+          <path d={`${line}V${y(0)}H${x(0)}Z`} className="under" />
+          {points.map((q, i) => i % every === 0 && <text key={q.day} x={i === points.length - 1 ? x(i) + slot : x(i) + slot / 2} y={H - 6} textAnchor={i === points.length - 1 ? "end" : "middle"}>{day(q.day)}</text>)}
+          {p && <rect x={x(at!)} y={TOP} width={slot} height={H - TOP - BOTTOM} className="column" />}
+          <path d={line} className="left" />
           {out >= 0 && <circle cx={x(out)} cy={y(num(points[out]!.balance))} r="5" className="out" />}
           {p && <circle cx={x(at!) + slot / 2} cy={y(num(p.balance))} r="4.5" className="here" />}
         </svg>
@@ -68,7 +68,7 @@ export function ForecastChart({ view }: { view: View }) {
         <div className="tip" style={{ top: TOP, ...(at! < points.length / 2 ? { left: x(at! + 1) + 8 } : { right: width - x(at!) + 8 }) }}>
           <b className="num">{amount(p.balance)} {view.token}</b>
           <span>after {day(p.day)}</span>
-          {p.paid.map((q, i) => <span key={i} className="tip-row"><i>{q.who}</i><i className="num">−{amount(q.amount)}</i></span>)}
+          {p.paid.map((q, i) => <span key={i} className="tip-line"><i>{q.who}</i><i className="num">−{amount(q.amount)}</i></span>)}
         </div>
       )}
     </div>

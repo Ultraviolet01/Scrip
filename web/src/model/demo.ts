@@ -2,8 +2,9 @@
 // sends nothing anywhere, and forgets everything when the page is closed.
 
 import { addDays, decideRound, forecast, markSent, markSettled, payAddress, PAY_KEYS_BYTES, prepare, toDay, type Repeat, type Token } from "@scrip/core";
+import { differences, isOver, type ContractChange } from "@scrip/agent/allowance";
 import * as owner from "@scrip/agent/owner";
-import { emptyState, type State } from "@scrip/agent/records";
+import { CONCERNS, emptyState, type Allowance, type State } from "@scrip/agent/records";
 import { act } from "./act.ts";
 import { view, type View } from "./view.ts";
 
@@ -16,6 +17,8 @@ export function madeUpAddress(seed: string): string {
   return payAddress(Uint8Array.from({ length: PAY_KEYS_BYTES }, (_, i) => hash(`${seed}/${i}`) >>> 24));
 }
 
+const NOBODY = "0x0000000000000000000000000000000000000000";
+
 const PEOPLE = [
   ["ana", "Ana Silva"], ["ben", "Ben Okafor"], ["mei", "Mei Tanaka"], ["northwind", "Northwind Hosting"], ["atlas", "Atlas Freight"], ["rent", "Harbour Studios"],
 ] as const;
@@ -25,6 +28,8 @@ export class Demo {
   #now: number;
   #private = usd(0);
   #contract = usd(9000);
+  #allowance: Allowance = { owner: NOBODY, agent: NOBODY, locked: false, limits: { USDC: { cap: usd(2500), window: 7 * 86_400, until: 0 }, USDT: { cap: 0n, window: 7 * 86_400, until: 0 } } };
+  #taken: { at: number; amount: bigint }[] = [];
   #count = 0;
 
   /** Starts six weeks ago and lives through them, so the history comes from the rules and not from a list. */
@@ -63,7 +68,7 @@ export class Demo {
     this.#round();
   }
 
-  #addresses = { pay: madeUpAddress("kora"), wallet: "0x0000000000000000000000000000000000000000", contract: "0x0000000000000000000000000000000000000000" };
+  #addresses = { pay: madeUpAddress("kora"), wallet: NOBODY, contract: NOBODY };
 
   /** A different time each day, like the real agent. */
   #sendTime(day: string): number {
@@ -84,6 +89,26 @@ export class Demo {
     this.#state = copy;
     this.#round();
     return id;
+  }
+
+  /** What the owner's wallet would sign in your own Scrip. Here it just happens, under the contract's rules. */
+  change(c: ContractChange): void {
+    const was = structuredClone(this.#allowance), is = this.#allowance;
+    if (c.do === "limit" && isOver(c.limit, this.#now)) throw new Error("that end date has already passed");
+    if (c.do === "take back" && c.amount > (c.token === "USDC" ? this.#contract : 0n)) throw new Error("there is not that much in the contract");
+    if (c.do === "limit") is.limits[c.token] = c.limit;
+    else if (c.do === "lock") is.locked = c.locked;
+    else if (c.do === "take back") this.#contract -= c.amount;
+    for (const text of differences(was, is)) owner.note(this.#state, this.#now, text);
+    this.#round();
+  }
+
+  /** What the contract lets the agent take right now, as the real one counts it. */
+  #drawable(): bigint {
+    const { locked, limits: { USDC: limit } } = this.#allowance;
+    if (locked || isOver(limit, this.#now)) return 0n;
+    const left = limit.cap - this.#taken.filter((t) => this.#now - t.at < limit.window * 1000).reduce((n, t) => n + t.amount, 0n);
+    return left <= 0n ? 0n : left < this.#contract ? left : this.#contract;
   }
 
   /** A few seconds pass: what was on its way arrives. */
@@ -119,19 +144,22 @@ export class Demo {
     const ahead = forecast({ ...s, now: this.#now, schedules: s.schedules.filter((x) => x.approvedTerms), spendable: spendable() }, "USDC", s.settings.leadDays);
     const fees = s.settings.maxFee * BigInt(new Set(ahead.upcoming.map((u) => u.due)).size);
     const missing = ahead.total + fees - this.#private;
+    const concerns: string[] = [];
     if (missing > 0n && !s.policy.paused) {
       const want = ((missing + s.settings.roundTo - 1n) / s.settings.roundTo) * s.settings.roundTo;
-      const amount = want < this.#contract ? want : this.#contract;
+      const can = this.#drawable(), amount = want < can ? want : can;
+      if (amount < missing) concerns.push(`${CONCERNS.allowance} the USDC payments due by ${addDays(toDay(this.#now), s.settings.leadDays)}`);
       if (amount > 0n) {
         this.#contract -= amount;
+        this.#taken.push({ at: this.#now, amount });
         s.deposits.push({ id: `deposit-${++this.#count}`, token: "USDC", amount, nonce: 0n, deadline: 0, note: "0x", createdAt: this.#now, status: "sent" });
       }
     }
     const arriving = s.deposits.filter((d) => d.status === "sent").reduce((n, d) => n + d.amount, 0n);
     const all = forecast({ ...s, now: this.#now, spendable: { USDC: this.#private + arriving + this.#contract, USDT: 0n } }, "USDC");
     s.report = {
-      at: this.#now, live: true, decisions, concerns: [], short: all.short ? [{ token: "USDC", ...all.short }] : [], upcoming: [], gas: 12n * 10n ** 15n,
-      money: { USDC: { private: this.#private, arriving, wallet: 0n, contract: this.#contract, drawable: this.#contract, settling: false } },
+      at: this.#now, live: true, decisions, concerns, short: all.short ? [{ token: "USDC", ...all.short }] : [], upcoming: [], gas: 12n * 10n ** 15n, allowance: this.#allowance,
+      money: { USDC: { private: this.#private, arriving, wallet: 0n, contract: this.#contract, drawable: this.#drawable(), settling: false } },
     };
   }
 }

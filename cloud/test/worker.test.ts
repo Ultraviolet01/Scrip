@@ -25,6 +25,7 @@ const dir = mkdtempSync(join(tmpdir(), "scrip-cloud-"));
 const abi = [...erc20Abi, ...parseAbi([
   "function isNullifierContained(bytes32) view returns (bool)", "function nonceBitmap(address, uint256) view returns (uint256)",
   "function draw(address, uint256)", "function available(address) view returns (uint256)", "function agent() view returns (address)",
+  "function owner() view returns (address)", "function paused() view returns (bool)", "function limits(address) view returns (uint192, uint32, uint32)",
   "event ActionExecuted(bytes32 actionTreeRoot, bytes32[] nullifiers, bytes32[] consumedLogicRefs, bytes32[] commitments, bytes32[] createdLogicRefs)",
 ])] as const;
 const HEAD = 1_000_000n, hex = (n: bigint) => `0x${n.toString(16)}`;
@@ -78,6 +79,9 @@ function chain({ method, params }: { method: string; params: any[] }): unknown {
         case "allowance": return say(permitted.has(to.toLowerCase()) ? 2n ** 256n - 1n : 0n);
         case "available": return say(purse.get(at(ALLOWANCE, args[0])) ?? 0n);
         case "agent": return say(me);
+        case "owner": return say("0x1111111111111111111111111111111111111111");
+        case "paused": return say(false);
+        case "limits": return say([$(1000), 604_800, 0]);
         case "approve": return say(true);
         case "draw": return "0x";
       }

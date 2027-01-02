@@ -5,7 +5,8 @@ import { createHmac } from "node:crypto";
 import { decideRound, forecast, terms, toDay, type Decision, type Item, type Journal, type Token } from "@scrip/core";
 import { Busy, isPayAddress, NotEnough, Payer, type Backend, type Chain, type Indexer, type Store, type Wallet } from "@scrip/anoma";
 import type { LocalAccount } from "viem";
-import { markOutdated } from "./owner.ts";
+import { differences } from "./allowance.ts";
+import { markOutdated, note } from "./owner.ts";
 import { OUTDATED, type Money, type Report, type State } from "./records.ts";
 import type { Vault } from "./state.ts";
 import { arriving, settleDeposits, topUp, type TopUp } from "./topup.ts";
@@ -118,9 +119,14 @@ export class Agent {
       // While a transfer is in flight its change is missing from the balance, which would look like a shortfall.
       if (m && !settling && f.short) short.push({ token, ...f.short });
     }
-    const gas = await attempt("reading the BNB balance", () => treasury.gas());
-    const report: Report = { at: this.#now(), live, decisions, concerns: [...new Set(concerns)], short, upcoming, money, ...(gas === undefined ? {} : { gas }), ...(free ? {} : { blindSince: s.report?.blindSince ?? this.#now() }) };
-    vault.update((st) => void (st.report = report));
+    // Asked together, so they travel in one request.
+    const [gas, allowance] = await Promise.all([attempt("reading the BNB balance", () => treasury.gas()), attempt("reading the allowance contract", () => treasury.rules())]);
+    const report: Report = { at: this.#now(), live, decisions, concerns: [...new Set(concerns)], short, upcoming, money, ...(gas === undefined ? {} : { gas }), ...(allowance ? { allowance } : {}), ...(free ? {} : { blindSince: s.report?.blindSince ?? this.#now() }) };
+    vault.update((st) => {
+      // Scrip cannot change the contract, so a change there is the owner's, or someone with the owner's wallet.
+      if (allowance && st.report?.allowance) for (const change of differences(st.report.allowance, allowance)) note(st, report.at, change);
+      st.report = report;
+    });
     return report;
   }
 

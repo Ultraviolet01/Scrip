@@ -45,6 +45,8 @@ export interface Report {
   money?: Partial<Record<Token, Money>>;
   /** BNB in the agent's wallet. */
   gas?: bigint;
+  /** What the allowance contract says. Missing without one, or when it could not be read. */
+  allowance?: Allowance;
   /** Since when the private balance could not be read. */
   blindSince?: number;
 }
@@ -68,6 +70,23 @@ export interface Money {
   drawable: bigint;
   /** A transfer is on its way, so its change is missing from `private` for now. */
   settling: boolean;
+}
+
+/** How much of one token the agent may take out of the contract in any `window` seconds. */
+export interface AllowanceLimit {
+  cap: bigint;
+  window: number;
+  /** In seconds. Nothing can be taken from then on. Zero: no end. */
+  until: number;
+}
+
+/** The rules in the allowance contract. Only the wallet that owns it can change them, never the agent. */
+export interface Allowance {
+  owner: string;
+  /** The key that may take money. */
+  agent: string;
+  locked: boolean;
+  limits: Record<Token, AllowanceLimit>;
 }
 
 /** Where to tell the owner that something needs them. */

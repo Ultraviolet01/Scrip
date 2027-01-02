@@ -3,7 +3,7 @@
 
 import { findPayAddresses, isPayAddress } from "./address.ts";
 import { addDays } from "./dates.ts";
-import { foldLetters, printable } from "./steer.ts";
+import { clean, latin } from "./wording.ts";
 import type { Day, Payee, Repeat, Token } from "./types.ts";
 import { looksLike } from "./warnings.ts";
 
@@ -111,7 +111,7 @@ const ABOUT = /^(?:for|re|subject|description|project|services?)[ \t]*:[ \t]*([^
 
 const HEADING = /^(?:(?:(?:total )?(?:amount|balance)|total) (?:due|payable)|(?:payment )?due(?: date)?|date due|invoice (?:no\.?|number|date|#)|(?:date of issue|issue date))$/i;
 
-const clip = (s: string, n: number) => printable(s).slice(0, n).trim();
+const clip = (s: string, n: number) => clean(s).slice(0, n).trim();
 
 /** Reads what it can. Cells that stood apart on one line are separated by tabs. */
 export function readInvoice(text: string): Draft {
@@ -240,9 +240,9 @@ export function fillIn(draft: Draft, text: string, payees: (Pick<Payee, "id" | "
   const out: Filled = { repeat: draft.repeat ?? "once", notes: [] };
   const note = (text: string, serious = false) => void out.notes.push({ text, serious });
   const addresses = findPayAddresses(text);
-  const fold = (s: string) => foldLetters(printable(s)).toLowerCase();
+  const fold = (s: string) => latin(s);
   const body = fold(text);
-  const from = draft.from && printable(draft.from);
+  const from = draft.from && clean(draft.from);
   const alike = payees.filter((p) => (from ? looksLike(from, p.name) : p.name.length >= 4 && body.includes(fold(p.name))));
   const same = alike.filter((p) => from && fold(p.name) === fold(from));
   const named = same.length ? same : alike;
@@ -250,13 +250,13 @@ export function fillIn(draft: Draft, text: string, payees: (Pick<Payee, "id" | "
   const owner = addresses.length === 1 ? payees.find((p) => p.address === addresses[0]) : undefined;
   const known = owner ?? (named.length === 1 ? named[0] : undefined);
   if (addresses.length > 1) note(`It shows ${addresses.length} different Pay Addresses. Ask them which one is theirs, on a number you already have.`, true);
-  if (known?.blocked) note(`You blocked ${printable(known.name)}.`, true);
+  if (known?.blocked) note(`You blocked ${clean(known.name)}.`, true);
   else if (known) {
     out.payeeId = known.id;
-    if (!owner && addresses.length === 1) note(`It asks for a different Pay Address than the one you saved for ${printable(known.name)}. This is how most invoice fraud works. The saved one is filled in. If they really moved, call them first, then change it under Rules.`, true);
-    if (owner && from && !looksLike(from, owner.name)) note(`It says it is from ${from}, but this Pay Address is ${printable(owner.name)}'s on your list.`);
+    if (!owner && addresses.length === 1) note(`It asks for a different Pay Address than the one you saved for ${clean(known.name)}. This is how most invoice fraud works. The saved one is filled in. If they really moved, call them first, then change it under Payments, People.`, true);
+    if (owner && from && !looksLike(from, owner.name)) note(`It says it is from ${from}, but this Pay Address is ${clean(owner.name)}'s on your list.`);
   } else {
-    if (named.length > 1) note(`It could be from any of these on your list: ${named.map((p) => printable(p.name)).join(", ")}. Choose the right one yourself.`, true);
+    if (named.length > 1) note(`It could be from any of these on your list: ${named.map((p) => clean(p.name)).join(", ")}. Choose the right one yourself.`, true);
     if (from) out.name = from;
     if (addresses.length === 1) out.address = addresses[0]!;
     if (text && !addresses.length) note("It has no Pay Address. Ask them for it.");

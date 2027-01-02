@@ -7,6 +7,7 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
 import { Fake } from "../../anoma/test/fake.ts";
+import { fromJson, toJson } from "../src/records.ts";
 import { $, HOUR, setup } from "./setup.ts";
 
 const SUBMIT = "/api/v1/transactions/bsc";
@@ -24,13 +25,13 @@ async function runAgent(s: Awaited<ReturnType<typeof setup>>, on: Fake, kill?: K
       const r = await fetch(on.url + url, body ? { method: "POST", body } : {});
       return [r.status, await r.text()];
     }
-    const { now, args } = JSON.parse(body, (_, v) => (typeof v === "string" && /^\d+n$/.test(v) ? BigInt(v.slice(0, -1)) : v));
+    const { now, args } = fromJson(body);
     s.clock.now = now;
     const target = (name === "chain" ? on : s.treasury) as any;
     try {
-      return [200, JSON.stringify({ result: await target[method!](...args) }, (_, v) => (typeof v === "bigint" ? `${v}n` : v))];
+      return [200, toJson({ result: await target[method!](...args) })];
     } catch (e) {
-      return [200, JSON.stringify({ error: (e as Error).message })];
+      return [200, toJson({ error: (e as Error).message })];
     }
   };
   const gate = createServer((req, res) => {

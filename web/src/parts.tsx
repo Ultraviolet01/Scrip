@@ -1,12 +1,13 @@
-// Small pieces every page uses.
+// Words, numbers and small pieces that every page shares.
 
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import type { ContractChange } from "@scrip/agent/allowance";
 import { formatUnits } from "viem";
-import { Check, Copy, Search as Glass, X } from "./icons.tsx";
+import { Sign } from "./icons.tsx";
 import type { Action } from "./model/act.ts";
 import type { Row, Status, View } from "./model/view.ts";
-import { go } from "./router.ts";
 import type { Source } from "./source.ts";
+import type { ContractNow, Found, Step } from "./wallet.ts";
 
 export interface Desk {
   view: View;
@@ -17,6 +18,10 @@ export interface Desk {
   busy: boolean;
   /** Saves one change. Resolves to false when it was refused; the reason is shown. */
   act: (a: Action, done?: string) => Promise<string | boolean>;
+  /** Changes the allowance contract. Your own wallet signs it; the demo just does it. */
+  contract: (c: ContractChange, wallet?: Found, step?: (s: Step) => void) => Promise<void>;
+  /** Reads the contract through the owner's own wallet. */
+  look: (wallet: Found, step?: (s: Step) => void) => Promise<ContractNow>;
   newPayment: (payeeId?: string) => void;
   editPayee: (id?: string) => void;
   /** Has Claude read an invoice. Not in the demo. */
@@ -47,134 +52,137 @@ export const short = (n: bigint) => (n % 10n ** 18n === 0n ? amount(n, 0) : exac
 /** For typing and for files: "1234.5". */
 export const plain = (n: bigint) => formatUnits(n, 18);
 
-const show = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", o);
-const DAY = show({ day: "numeric", month: "short", timeZone: "UTC" }), LONG = show({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" }), WHEN = show({ day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const british = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("en-GB", o);
+const DATE = british({ day: "numeric", month: "short", timeZone: "UTC" }), FULL = british({ weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+const HERE = british({ weekday: "long", day: "numeric", month: "long" }), CLOCK = british({ hour: "2-digit", minute: "2-digit" });
 /** Payment dates are calendar days in UTC. */
-export const day = (d: string) => DAY.format(new Date(`${d}T00:00:00Z`));
-export const longDay = (ms: number) => LONG.format(ms);
-/** A moment, in the reader's own time zone. */
-export const when = (ms: number) => WHEN.format(ms);
+export const day = (d: string) => DATE.format(new Date(`${d}T00:00:00Z`));
+export const longDay = (ms: number) => FULL.format(ms);
+/** The day and the time of a moment, where the reader is. */
+export const localDay = (ms: number) => HERE.format(ms);
+export const clock = (ms: number) => CLOCK.format(ms);
 export function ago(ms: number): string {
   const s = Math.max(0, Math.round(ms / 1000));
-  if (s < 5) return "just now";
-  if (s < 60) return `${s} s ago`;
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  return s < 86_400 ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86_400)} days ago`;
+  for (const [size, name] of [[86_400, "day"], [3600, "hour"], [60, "minute"]] as const) {
+    if (s >= size) return `${count(Math.round(s / size), name)} ago`;
+  }
+  return "just now";
 }
 export const cut = (s: string, head = 6, tail = 4) => (s.length <= head + tail + 1 ? s : `${s.slice(0, head)}…${s.slice(-tail)}`);
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** "first payment" as the start of a line. */
 export const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
-export function Money({ n, token, className = "big", full = false }: { n: bigint | undefined; token: string; className?: string; full?: boolean }) {
-  return (
-    <div className={`serif num ${className}`}>
-      {n === undefined ? "?" : full ? exact(n) : amount(n)}
-      <small>{token}</small>
-    </div>
-  );
+/** An amount of money. "?" when it is not known. */
+export function Sum({ n, token, size = "", full = false }: { n: bigint | undefined; token: string; size?: "" | "large" | "giant"; full?: boolean }) {
+  return <span className={`sum ${size}`}>{n === undefined ? "?" : full ? exact(n) : amount(n)}<i>{token}</i></span>;
 }
 
-export type Tone = "teal" | "good" | "warn" | "bad" | "quiet";
-export const Pill = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className={`pill ${tone}`}>{children}</span>;
+export type Tone = "ink" | "good" | "ask" | "bad" | "dull";
+export const Stamp = ({ tone, children }: { tone: Tone; children: ReactNode }) => <span className={`stamp is-${tone}`}>{children}</span>;
 
 const STATUS: Record<Status, [Tone, string]> = {
-  auto: ["teal", "Automatic"], approved: ["good", "Approved"], approval: ["warn", "Needs approval"], asks: ["warn", "Will ask you"], paused: ["quiet", "Paused"], blocked: ["bad", "Blocked"], waiting: ["quiet", "Waiting"], late: ["warn", "Late"], sending: ["teal", "On its way"],
+  auto: ["ink", "Pays by itself"], approved: ["good", "You said yes"], approval: ["ask", "Needs your yes"], asks: ["ask", "Will ask you"], paused: ["dull", "Paused"], blocked: ["bad", "Blocked"], waiting: ["dull", "Waiting"], late: ["ask", "Late"], sending: ["ink", "On its way"],
 };
-export const StatusPill = ({ status, short }: { status: Status; short?: boolean }) => (short ? <Pill tone="bad">Not covered</Pill> : <Pill tone={STATUS[status][0]}>{STATUS[status][1]}</Pill>);
-
-const KIND: Record<Row["kind"], [Tone, string]> = { auto: ["teal", "Automatic"], approved: ["good", "Approved"], sending: ["teal", "On its way"], failed: ["bad", "Failed"], deposit: ["quiet", "Top-up"], change: ["quiet", "Your change"] };
-export const KindPill = ({ row }: { row: Row }) => (row.answer === "no" ? <Pill tone="bad">Turned down</Pill> : row.answer ? <Pill tone="good">Approved</Pill> : <Pill tone={KIND[row.kind][0]}>{KIND[row.kind][1]}</Pill>);
-
-export function Head({ title, sub, children }: { title: string; sub: ReactNode; children?: ReactNode }) {
-  return (
-    <header className="head">
-      <div>
-        <h1 className="serif">{title}</h1>
-        <p className="sub">{sub}</p>
-      </div>
-      {children && <div className="tools">{children}</div>}
-    </header>
-  );
+export function StatusStamp({ status, short: lacking }: { status: Status; short?: boolean }) {
+  const [tone, text] = lacking ? ["bad", "Not enough money"] as const : STATUS[status];
+  return <Stamp tone={tone}>{text}</Stamp>;
 }
 
-/** Finds payees, payments and transaction ids, on the Activity page. */
-export function Search({ value = "", onChange }: { value?: string; onChange?: (q: string) => void }) {
-  const { base } = useDesk();
-  const [own, setOwn] = useState(value);
+const KIND: Record<Row["kind"], [Tone, string]> = { auto: ["ink", "By itself"], approved: ["good", "You said yes"], sending: ["ink", "On its way"], failed: ["bad", "Did not go through"], deposit: ["dull", "Top-up"], change: ["dull", "Your change"] };
+export function KindStamp({ row }: { row: Row }) {
+  const [tone, text] = row.answer === "no" ? ["bad", "You said no"] as const : row.answer ? ["good", "You said yes"] as const : KIND[row.kind];
+  return <Stamp tone={tone}>{text}</Stamp>;
+}
+
+/** The top of a page: what it is, how things stand, and what you can do here. */
+export const Title = ({ text, children, actions }: { text: string; children: ReactNode; actions?: ReactNode }) => (
+  <header className="title">
+    <h1>{text}</h1>
+    <p>{children}</p>
+    {actions && <div className="actions">{actions}</div>}
+  </header>
+);
+
+/** One sheet of paper with a heading. */
+export const Sheet = ({ title, note, aside, className = "", children }: { title?: ReactNode; note?: ReactNode; aside?: ReactNode; className?: string; children: ReactNode }) => (
+  <section className={`sheet ${className}`}>
+    {title && <div className="sheet-head"><h2>{title}</h2>{aside}{note && <p>{note}</p>}</div>}
+    {children}
+  </section>
+);
+
+/** One of a few. */
+export const Pick = <T extends string>({ label, options, value, onPick }: { label: string; options: readonly (readonly [T, string])[]; value: T; onPick: (v: T) => void }) => (
+  <div className="pick" role="group" aria-label={label}>{options.map(([id, text]) => <button key={id} type="button" aria-pressed={id === value} onClick={() => onPick(id)}>{text}</button>)}</div>
+);
+
+/** A line that opens to show more. */
+export function Fold({ open, onToggle, head, className = "", children }: { open: boolean; onToggle: () => void; head: ReactNode; className?: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); if (!onChange) go(`${base}/activity?q=${encodeURIComponent(own)}`); }}>
-      <Glass size={16} />
-      <input type="search" aria-label="Search payees and transactions" placeholder="Search payees, tx hashes" value={own} onChange={(e) => { setOwn(e.target.value); onChange?.(e.target.value); }} />
-    </form>
+    <li className={`fold ${open ? "open" : ""} ${className}`}>
+      <button type="button" className="fold-head" aria-expanded={open} aria-controls={id} onClick={onToggle}>{head}<Sign of="fold" /></button>
+      <div id={id} className="fold-body" hidden={!open}>{open && children}</div>
+    </li>
   );
 }
 
 export function CopyButton({ text, label = "Copy" }: { text: string; label?: string }) {
-  const [state, setState] = useState<"" | "done" | "failed">("");
+  const [now, setNow] = useState(label);
   useEffect(() => {
-    if (!state) return;
-    const t = setTimeout(() => setState(""), 2000);
-    return () => clearTimeout(t);
-  }, [state]);
-  return (
-    <button type="button" className="btn sm" onClick={() => navigator.clipboard.writeText(text).then(() => setState("done"), () => setState("failed"))}>
-      {state === "done" ? <Check size={14} /> : <Copy size={14} />}
-      <span aria-live="polite">{state === "done" ? "Copied" : state ? "Select it and copy" : label}</span>
-    </button>
-  );
+    if (now === label) return;
+    const back = setTimeout(() => setNow(label), 2000);
+    return () => clearTimeout(back);
+  }, [now, label]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setNow("Copied");
+    } catch {
+      setNow("Select it and copy");
+    }
+  };
+  return <button type="button" className="slim" onClick={() => void copy()}><Sign of={now === "Copied" ? "tick" : "copies"} size={14} /><span aria-live="polite">{now}</span></button>;
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  const ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    const d = ref.current!;
-    if (!d.open) d.showModal();
-  }, []);
+export const OnChain = ({ path }: { path: string }) => <a className="away" href={`https://bscscan.com/${path}`} target="_blank" rel="noreferrer">BscScan<Sign of="out" size={13} /></a>;
+
+/** A form or a question on top of the page. */
+export function Over({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const box = useRef<HTMLDialogElement>(null);
+  useEffect(() => void (box.current!.open || box.current!.showModal()), []);
   return (
-    <dialog ref={ref} className="dialog" aria-label={title} onClose={onClose}>
-      <div className="dialog-top">
-        <h2 className="serif">{title}</h2>
-        <button type="button" className="icon-btn" aria-label="Close" onClick={() => ref.current!.close()}>
-          <X />
-        </button>
-      </div>
+    <dialog ref={box} aria-label={title} onClose={onClose}>
+      <header><h2>{title}</h2><button type="button" className="bare" aria-label="Close" onClick={() => box.current!.close()}><Sign of="cross" size={18} /></button></header>
       {children}
     </dialog>
   );
 }
 
-/** A yes-or-no question before something that cannot be taken back. */
-export function Confirm({ title, text, yes, onYes, onClose }: { title: string; text: string; yes: string; onYes: () => void; onClose: () => void }) {
-  return (
-    <Dialog title={title} onClose={onClose}>
-      <p className="lead">{text}</p>
-      <div className="dialog-foot">
-        <button type="button" className="btn" onClick={onClose}>Keep it</button>
-        <button type="button" className="btn danger" onClick={() => { onYes(); onClose(); }}>{yes}</button>
-      </div>
-    </Dialog>
-  );
-}
+/** A question before something that cannot be taken back. */
+export const Sure = ({ title, yes, onYes, onClose, children }: { title: string; yes: string; onYes: () => void; onClose: () => void; children: ReactNode }) => (
+  <Over title={title} onClose={onClose}>
+    <p>{children}</p>
+    <footer><button type="button" onClick={onClose}>Keep it</button><button type="button" className="risk" onClick={() => { onYes(); onClose(); }}>{yes}</button></footer>
+  </Over>
+);
 
-export function AmountDialog({ title, was, token, onSave, onClose }: { title: string; was: bigint; token: string; onSave: (amount: string) => Promise<unknown>; onClose: () => void }) {
+/** A number with what it counts printed beside it. */
+export const Amount = ({ id, value, unit, onType, label, ...more }: { id: string; value: string; unit: string; onType: (v: string) => void; label?: string; autoFocus?: boolean; placeholder?: string }) => (
+  <span className="amount"><input id={id} inputMode="decimal" autoComplete="off" required value={value} onChange={(e) => onType(e.target.value)} {...(label ? { "aria-label": label } : {})} {...more} /><i>{unit}</i></span>
+);
+
+export function NewAmount({ who, was, token, onSave, onClose }: { who: string; was: bigint; token: string; onSave: (amount: string) => Promise<unknown>; onClose: () => void }) {
   const [value, setValue] = useState(plain(was));
+  const save = async () => void ((await onSave(value)) && onClose());
   return (
-    <Dialog title={title} onClose={onClose}>
-      <form onSubmit={async (e) => { e.preventDefault(); if (await onSave(value)) onClose(); }}>
-        <p className="lead">The new amount needs your approval before it is paid.</p>
-        <label className="field">
-          <span>Amount</span>
-          <span className="unit">
-            <input id="new-amount" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} required autoFocus />
-            <i>{token}</i>
-          </span>
-        </label>
-        <div className="dialog-foot">
-          <button type="button" className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary">Save amount</button>
-        </div>
+    <Over title={`What to pay ${who}`} onClose={onClose}>
+      <form onSubmit={(e) => { e.preventDefault(); void save(); }}>
+        <p>It is {exact(was)} {token} now. Scrip asks for your yes again before it pays the new amount.</p>
+        <label className="ask-for"><span>New amount</span><Amount id="new-amount" value={value} unit={token} onType={setValue} autoFocus /></label>
+        <footer><button type="button" onClick={onClose}>Leave it</button><button className="main">Save amount</button></footer>
       </form>
-    </Dialog>
+    </Over>
   );
 }

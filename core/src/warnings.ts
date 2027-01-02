@@ -3,19 +3,8 @@
 
 import { findPayAddresses } from "./address.ts";
 import { paidTo, type Journal } from "./journal.ts";
-import { foldLetters, printable, steersReviewer } from "./steer.ts";
+import { clean, shape, trick } from "./wording.ts";
 import type { Payee, Policy, Schedule } from "./types.ts";
-
-/** A name reduced to how it looks: "Northwlnd" and "Northwind" come out the same. */
-const skeleton = (name: string) =>
-  foldLetters(name)
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]/gu, "")
-    .replace(/[1l]/g, "i")
-    .replace(/0/g, "o")
-    .replace(/5/g, "s")
-    .replace(/rn/g, "m")
-    .replace(/vv/g, "w");
 
 /** Edits between two strings, counting a swap of neighbours as one. */
 function distance(a: string, b: string): number {
@@ -32,7 +21,7 @@ function distance(a: string, b: string): number {
 
 /** Whether two payee names could be mistaken for each other. */
 export function looksLike(a: string, b: string): boolean {
-  const [x, y] = [skeleton(a), skeleton(b)].sort((p, q) => p.length - q.length) as [string, string];
+  const [x, y] = [shape(a), shape(b)].sort((p, q) => p.length - q.length) as [string, string];
   if (!x) return false;
   if (x === y) return true;
   if (x.length >= 5 && y.startsWith(x)) return true; // "Northwind" and "Northwind Billing"
@@ -69,13 +58,16 @@ export function checks({ schedule, payee, payees, schedules, journal, policy }: 
 
   check("No other payee with this address or a similar name", true,
     ...payees.filter((o) => o.id !== payee.id).map((o) =>
-      o.address === payee.address ? `same address as ${printable(o.name)}` : looksLike(payee.name, o.name) && `name looks like ${printable(o.name)}, but the address is different`));
+      o.address === payee.address ? `same address as ${clean(o.name)}` : looksLike(payee.name, o.name) && `name looks like ${clean(o.name)}, but the address is different`));
 
   const shown = findPayAddresses(schedule.memo ?? "");
   if (shown.length) check("The invoice shows the Pay Address you saved", true, shown.some((a) => a !== payee.address) && "the invoice asks for a different Pay Address than the one you saved");
 
   const words = schedule.memo ? "the invoice text" : "the name or description";
-  check(schedule.memo ? "The invoice text only describes the bill" : "The name and description are ordinary", true, steersReviewer(`${payee.name}. ${schedule.label}. ${schedule.memo ?? ""}`) && `${words} tries to influence whoever checks it`);
+  const found = trick(`${payee.name}. ${schedule.label}. ${schedule.memo ?? ""}`);
+  check(schedule.memo ? "The invoice text only describes the bill" : "The name and description are ordinary", true,
+    found === "orders" && `${words} tries to influence whoever checks it`,
+    found === "letters" && `${words} mixes letters from different alphabets, which can make one name look like another`);
 
   const recent = history.filter((i) => i.scheduleId !== schedule.id).slice(-3);
   if (recent.length === 3) {

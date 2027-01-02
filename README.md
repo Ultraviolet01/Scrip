@@ -31,7 +31,7 @@ You need Node.js 22.18 or newer.
 3. `npm test` runs all the tests. The first run downloads the Solidity compiler. One test simulates 2,000 runs on an unreliable network and checks that no payment is ever made twice. Another runs the agent as a real program and kills it without warning at every step of a payday, more than 60 in all, then checks that everyone was paid exactly once.
 4. `npm run test:fork -w contracts` tries the contract on a local copy of BNB mainnet with the real USDC and USDT. It sends nothing to the network.
 5. `npm run test:live -w anoma` checks the client against AnomaPay's real contracts on BNB mainnet. It only reads.
-6. `npm run test:fork -w agent` has the agent draw from the contract and deposit through the real Permit2, on a local copy of BNB mainnet.
+6. `npm run test:fork -w agent` has the agent draw from the contract and deposit through the real Permit2, on a local copy of BNB mainnet. `npm run test:fork -w web` does the same for the owner's controls in the dashboard.
 7. `npm run agent -- help` lists the agent's commands.
 
 To see the dashboard with made-up people and money, run `npm run dev -w web` and open `/demo`. It needs no keys and sends nothing anywhere.
@@ -76,12 +76,13 @@ export SCRIP_PASSWORD=...      # your choice, 16 characters or more
 npm run web                    # then open http://127.0.0.1:4700/app
 ```
 
-- Add people and payments, approve or turn down, change limits, pause everything, see what was paid and when money runs out, and export it all to a spreadsheet.
+- Add people and payments, say yes or no, change limits, pause everything, see what was paid and when money runs out, and save it all for a spreadsheet.
 - Each approval shows why Scrip asks and what it checked. If something looks like a scam, you must confirm you checked with the payee before you can approve.
 - The dashboard changes the agent's records and never sends money itself. The agent runs separately.
+- **You control the allowance contract from here with your own wallet**, such as MetaMask: change the limit and its last day, lock and unlock it, take money back, or let a new agent in. Only the wallet that owns the contract can sign these, so someone who breaks into the dashboard cannot. Scrip tries each change out first, so one that would be refused costs no fee. Money taken back can only go to that wallet. Tested with a stand-in for the wallet on a local copy of BNB mainnet, not yet with a real wallet. Putting the contract on BNB Chain is not done from the dashboard.
 - It answers only on your own computer unless you set `HOST`. To reach it from elsewhere, put it behind https; it refuses to sign in without it. Whoever has the password can approve payments. [Hosting](docs/HOSTING.md) has a ready setup that runs the dashboard and the agent together on Cloudflare Workers.
-- It loads nothing from other sites, not even fonts, so no one else learns that you use it.
-- **Settings** has your company's name (only you see it), light or dark colours, alerts, signing out on every device, an export of everything Scrip did, and what it is connected to. Spending limits are under **Rules**.
+- It loads nothing from other sites, not even fonts, so no one else learns that you use it. When you change the contract, your wallet and the service behind it do see that.
+- **Settings** has your company's name (only you see it), light or dark colours, alerts, signing out on every device, a file with everything Scrip did, and what it is connected to. Limits are under **Rules**, and the people you pay under **Payments**.
 
 ### Alerts
 
@@ -110,8 +111,8 @@ In **New payment**, choose an invoice and Scrip fills in the form. You check it,
 
   Even then, nothing is sent until you press **Send it to Claude** for that file. Anthropic then sees that invoice, and normally keeps it for up to 30 days. From an invoice with text, the Pay Address is removed first; on a photo it is visible. Claude never sees your payees, limits or balances, and it only fills in the form. Each reading is billed to your Anthropic account, and Scrip stops at 100 a day.
 
-## Reused from Keel
+## What came from Keel
 
-Scrip is a new product by the author of [Keel](https://github.com/Ultraviolet01/keel), an AI treasury agent on NEAR. `core/src/steer.ts` (spotting invoice text that tries to influence the checker) is ported from it. The dashboard follows Keel's design by the same author: its light and dark colours, type, page layouts, icons and the ship on the website. Telling the owner what needs them follows Keel's email alerts and is written anew. Having an AI only fill in the form is Keel's idea too; reading invoices without one is new. The pay, ask or refuse approach, the 25% jump rule and month-end dates follow its ideas and are written anew. Weekly schedules, one-time approval, lookalike names in plain code and the private double-payment guard are new.
+Scrip is a new product by the author of [Keel](https://github.com/Ultraviolet01/keel), an AI treasury agent on NEAR. Its code and its design are written for Scrip. Some of its ideas come from Keel: pay, ask or refuse; asking when an amount jumps by more than 25%; repeat bills that keep to the end of the month; looking for invoice text that tries to influence the checker; telling the owner what needs them; and an AI that only fills in the form. The private payments, the guard against paying twice, the allowance contract and its controls, weekly schedules, one-time approval, and reading invoices without an AI are new.
 
 Parts of this project are written with an AI coding agent (Claude Code).

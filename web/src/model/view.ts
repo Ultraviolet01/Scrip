@@ -2,12 +2,12 @@
 // use this, so the demo behaves like the real thing. No disk or network access.
 
 import {
-  addDays, decideRound, isPayAddress, occurrences, openOccurrences, printable, refState, spentAlone, terms, toDay,
+  addDays, decideRound, isPayAddress, occurrences, openOccurrences, clean, refState, spentAlone, terms, toDay,
   type Check, type Day, type Decision, type Repeat, type Schedule, type Token,
 } from "@scrip/core";
 import { alertText, openAlerts, stoppedAlert } from "@scrip/agent/alerts";
 import { review } from "@scrip/agent/owner";
-import type { Change, Money, Settings, State } from "@scrip/agent/records";
+import type { Allowance, Change, Money, Settings, State } from "@scrip/agent/records";
 
 export const DAYS_AHEAD = 14;
 /** A running agent looks every five minutes, so after this long without a word it is not running. */
@@ -98,6 +98,10 @@ export interface View {
   limits: { perPayment: bigint; perDay: bigint; usedToday: bigint } & Settings;
   money: Partial<Record<Token, Money>>;
   gas?: bigint;
+  /** What the allowance contract says. Missing until it was read. */
+  allowance?: Allowance;
+  /** What the owner's own wallet just read in the contract, when that is newer than `money`. */
+  held?: Record<Token, bigint>;
   /** The token the charts show: the one most of the coming payments use. */
   token: Token;
   /** False until the agent has read the balances once. Not knowing is not the same as having nothing. */
@@ -128,11 +132,11 @@ function rhythm(s: Schedule): string {
 export const totalOf = (m: Money | undefined): bigint => (m ? m.private + m.arriving + m.wallet + m.contract : 0n);
 
 /** Text from outside, cleaned but still in its own lines. */
-const lines = (text: string) => text.split(/\r?\n/).map(printable).filter(Boolean).join("\n");
+const lines = (text: string) => text.split(/\r?\n/).map(clean).filter(Boolean).join("\n");
 
 export function view(s: State, now: number, addresses: Addresses): View {
   const today = toDay(now);
-  const name = (id: string) => printable(s.payees.find((p) => p.id === id)?.name ?? "Removed payee");
+  const name = (id: string) => clean(s.payees.find((p) => p.id === id)?.name ?? "Removed payee");
   const scheduleOf = new Map(s.schedules.map((x) => [x.id, x]));
   const money = s.report?.money ?? {};
 
@@ -160,7 +164,7 @@ export function view(s: State, now: number, addresses: Addresses): View {
     if (!next || blocked(x)) return [];
     const r = review(s, x.id);
     const item = (kind: Approval["kind"], due: Day, reasons: string[], ref?: string): Approval => ({
-      key: ref ?? x.id, kind, scheduleId: x.id, ...(ref ? { ref } : {}), due, who: name(x.payeeId), label: printable(x.label), address: r.payee.address, amount: x.amount, token: x.token,
+      key: ref ?? x.id, kind, scheduleId: x.id, ...(ref ? { ref } : {}), due, who: name(x.payeeId), label: clean(x.label), address: r.payee.address, amount: x.amount, token: x.token,
       rhythm: rhythm(x), repeats: x.repeat !== "once", critical: Boolean(x.critical), ...(x.memo ? { memo: lines(x.memo) } : {}), terms: r.terms, reasons: [...new Set(reasons)], checks: r.checks,
     });
     if (!approved(x)) return saidYes(x, next.ref) ? [] : [item("payment", next.due, [x.approvedTerms ? "It changed since you approved it" : "It is new, so it needs your yes once", ...r.warnings])];
@@ -182,7 +186,7 @@ export function view(s: State, now: number, addresses: Addresses): View {
     .flatMap((x) => {
       const going = occurrences(x, last).filter((o) => refState(s.journal, o.ref) === "in-flight").map((o) => ({ ...o, going: true }));
       return [...openOccurrences(x, last, s).map((o) => ({ ...o, going: false })), ...going].map((o): Upcoming => ({
-        ref: o.ref, scheduleId: x.id, who: name(x.payeeId), label: printable(x.label), due: o.due, amount: x.amount, token: x.token, short: false,
+        ref: o.ref, scheduleId: x.id, who: name(x.payeeId), label: clean(x.label), due: o.due, amount: x.amount, token: x.token, short: false,
         ...(o.going ? { status: "sending" as const } : status(x, o.ref, o.due)),
       }));
     })
@@ -216,21 +220,21 @@ export function view(s: State, now: number, addresses: Addresses): View {
     const next = nextOf(x);
     const state = x.cancelled ? "cancelled" : !next ? "done" : blocked(x) ? "blocked" : x.paused ? "paused" : approved(x) || saidYes(x, next.ref) ? "active" : "approval";
     return {
-      id: x.id, payeeId: x.payeeId, who: name(x.payeeId), label: printable(x.label), amount: x.amount, token: x.token, rhythm: rhythm(x), critical: Boolean(x.critical), state, start: x.start,
+      id: x.id, payeeId: x.payeeId, who: name(x.payeeId), label: clean(x.label), amount: x.amount, token: x.token, rhythm: rhythm(x), critical: Boolean(x.critical), state, start: x.start,
       ...(next ? { next: { ref: next.ref, due: next.due } } : {}), paid: settled.filter((i) => i.scheduleId === x.id).length, ...(x.memo ? { memo: lines(x.memo) } : {}),
     };
   });
 
   return {
-    now, addresses, ...(s.company ? { company: printable(s.company) } : {}),
+    now, addresses, ...(s.company ? { company: clean(s.company) } : {}),
     agent: { ...(s.report ? { at: s.report.at } : {}), live: Boolean(s.report?.live), running: Boolean(s.report && now - s.report.at < QUIET_MS), paused: s.policy.paused },
     limits: { perPayment: s.policy.perPaymentCap, perDay: s.policy.dailyCap, usedToday: spentAlone(s.journal, now), ...s.settings },
-    money, ...(s.report?.gas === undefined ? {} : { gas: s.report.gas }), token, known, total: totalOf(money.USDC) + totalOf(money.USDT), forecast, ...(short ? { short } : {}),
+    money, ...(s.report?.gas === undefined ? {} : { gas: s.report.gas }), ...(s.report?.allowance ? { allowance: s.report.allowance } : {}), token, known, total: totalOf(money.USDC) + totalOf(money.USDT), forecast, ...(short ? { short } : {}),
     approvals, upcoming, payments,
     payees: s.payees.map((p) => ({
-      id: p.id, name: printable(p.name), address: p.address, blocked: Boolean(p.blocked), paid: settled.filter((i) => i.payeeId === p.id).length, payments: s.schedules.filter((x) => x.payeeId === p.id && !x.cancelled).length,
+      id: p.id, name: clean(p.name), address: p.address, blocked: Boolean(p.blocked), paid: settled.filter((i) => i.payeeId === p.id).length, payments: s.schedules.filter((x) => x.payeeId === p.id && !x.cancelled).length,
     })),
-    history: history(s, name, scheduleOf), concerns: (s.report?.concerns ?? []).map(printable),
+    history: history(s, name, scheduleOf), concerns: (s.report?.concerns ?? []).map(clean),
     // Never the token: whoever has it can write as the bot.
     alerts: { ...(s.alerts ? { bot: s.alerts.bot } : {}), ...(s.alerts?.problem ? { problem: s.alerts.problem } : {}), text: alertText([stoppedAlert(s, now) ?? [], openAlerts(s, now)].flat()) },
   };
@@ -240,10 +244,10 @@ function history(s: State, name: (id: string) => string, scheduleOf: Map<string,
   const rows: Row[] = [];
   for (const t of s.journal) {
     for (const i of t.items) {
-      const label = printable(scheduleOf.get(i.scheduleId)?.label ?? i.scheduleId);
+      const label = clean(scheduleOf.get(i.scheduleId)?.label ?? i.scheduleId);
       const row = { key: `${t.id}:${i.ref}`, at: t.createdAt, amount: i.amount, token: i.token };
       if (t.status === "settled") rows.push({ ...row, kind: i.ownerApproved ? "approved" : "auto", what: `Paid ${name(i.payeeId)}`, detail: `${label}. ${i.ownerApproved ? "You approved this payment" : "Approved payment, inside your limits"}`, ...(t.txHash ? { tx: t.txHash } : {}) });
-      else if (t.status === "failed") rows.push({ ...row, kind: "failed", what: `Could not pay ${name(i.payeeId)}`, detail: `${label}. ${printable(t.error ?? "No answer")}. A retry cannot pay twice` });
+      else if (t.status === "failed") rows.push({ ...row, kind: "failed", what: `Could not pay ${name(i.payeeId)}`, detail: `${label}. ${clean(t.error ?? "No answer")}. A retry cannot pay twice` });
       else rows.push({ ...row, kind: "sending", what: `Paying ${name(i.payeeId)}`, detail: `${label}. Waiting for BNB Chain to confirm` });
     }
   }
@@ -253,7 +257,7 @@ function history(s: State, name: (id: string) => string, scheduleOf: Map<string,
   }
   (s.log ?? []).forEach((l: Change, i) => {
     const answer = /^Approved /.test(l.text) ? "yes" : /^(Turned down|Cancelled) /.test(l.text) ? "no" : undefined;
-    rows.push({ key: `log${i}-${l.at}`, at: l.at, kind: "change", what: printable(l.text), detail: answer ? "Decided by you" : "Changed by you", ...(answer ? { answer } : {}) });
+    rows.push({ key: `log${i}-${l.at}`, at: l.at, kind: "change", what: clean(l.text), detail: answer ? "Decided by you" : "Changed by you", ...(answer ? { answer } : {}) });
   });
   return rows.sort((a, b) => b.at - a.at);
 }

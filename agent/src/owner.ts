@@ -1,6 +1,6 @@
 // What the owner can do. Each is one change to the records, and leaves a line in the log.
 
-import { addDays, checks, isPayAddress, occurrences, printable, problems, refState, terms, toDay, type Check, type Payee, type Schedule } from "@scrip/core";
+import { addDays, checks, isPayAddress, occurrences, clean, problems, refState, terms, toDay, type Check, type Payee, type Schedule } from "@scrip/core";
 import { formatUnits } from "viem";
 import type { Settings, State } from "./records.ts";
 
@@ -13,7 +13,8 @@ const payeeOf = (s: State, id: string): Payee => s.payees.find((p) => p.id === i
 const scheduleOf = (s: State, id: string): Schedule => s.schedules.find((x) => x.id === id) ?? fail(`no payment ${id}`);
 const money = (n: bigint) => formatUnits(n, 18);
 const title = (s: State, x: Schedule) => `${payeeOf(s, x.payeeId).name}, ${x.label}`;
-const note = (s: State, at: number, text: string) => void (s.log = [...(s.log ?? []), { at, text }].slice(-MAX_LOG));
+/** Adds a line to the list of changes. */
+export const note = (s: State, at: number, text: string) => void (s.log = [...(s.log ?? []), { at, text }].slice(-MAX_LOG));
 
 export function savePayee(s: State, p: { id: string; name: string; address: string }, now = Date.now()): void {
   if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(p.id)) fail("the id must be 1 to 40 lowercase letters, digits or dashes");
@@ -136,7 +137,7 @@ export function setLimits(s: State, x: { perPaymentCap?: bigint; dailyCap?: bigi
 
 /** An empty name takes it away. */
 export function setCompany(s: State, name: string, now = Date.now()): void {
-  const next = printable(name).trim();
+  const next = clean(name).trim();
   if (next.length > 40) fail("the company name can have up to 40 characters");
   if (next === (s.company ?? "")) return;
   if (next) s.company = next;

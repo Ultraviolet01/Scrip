@@ -5,13 +5,9 @@ import { createPublicClient, createWalletClient, erc20Abi, maxUint256, parseAbi,
 import { bsc } from "viem/chains";
 import { BNB, node } from "@scrip/anoma";
 import type { Token } from "@scrip/core";
+import { allowanceAbi } from "./allowance.ts";
+import type { Allowance, AllowanceLimit } from "./records.ts";
 
-const allowanceAbi = parseAbi([
-  "function draw(address token, uint256 amount)",
-  "function available(address token) view returns (uint256)",
-  "function agent() view returns (address)",
-  "error NotAgent()", "error IsPaused()", "error LimitExpired()", "error OverLimit(uint256 asked, uint256 left)", "error TooManyDraws()",
-]);
 const permit2Abi = parseAbi(["function nonceBitmap(address owner, uint256 word) view returns (uint256)"]);
 
 /** Enough for a few dozen transactions. */
@@ -22,6 +18,8 @@ export interface Treasury {
   available(token: Token): Promise<bigint>;
   /** Everything in the allowance contract, whether or not the limit allows it today. */
   held(token: Token): Promise<bigint>;
+  /** What the contract's owner has set. Nothing without a contract. */
+  rules(): Promise<Allowance | undefined>;
   /** Public money in the agent's own wallet. */
   wallet(token: Token): Promise<bigint>;
   gas(): Promise<bigint>;
@@ -57,6 +55,19 @@ export class BnbTreasury implements Treasury {
       this.#read.readContract({ ...ask, functionName: "agent" }),
     ]);
     return agent === this.#me ? left : 0n;
+  }
+
+  async rules(): Promise<Allowance | undefined> {
+    if (!this.#allowance) return undefined;
+    const ask = { address: this.#allowance, abi: allowanceAbi } as const;
+    const limit = async (token: Token): Promise<AllowanceLimit> => {
+      const [cap, window, until] = await this.#read.readContract({ ...ask, functionName: "limits", args: [BNB.tokens[token]] });
+      return { cap, window, until };
+    };
+    const [owner, agent, locked, USDC, USDT] = await Promise.all([
+      this.#read.readContract({ ...ask, functionName: "owner" }), this.#read.readContract({ ...ask, functionName: "agent" }), this.#read.readContract({ ...ask, functionName: "paused" }), limit("USDC"), limit("USDT"),
+    ]);
+    return { owner, agent, locked, limits: { USDC, USDT } };
   }
 
   #balance = (token: Token, of: Address) => this.#read.readContract({ address: BNB.tokens[token], abi: erc20Abi, functionName: "balanceOf", args: [of] });

@@ -61,7 +61,7 @@ contract Allowance is Ownable2Step {
         _setAgent(agent_);
     }
 
-    // ---------------------------------------------------------------- agent
+    /* What the agent may do. */
 
     /// @notice Sends `amount` of `token` to the agent, if the limit allows it.
     function draw(IERC20 token, uint256 amount) external {
@@ -93,7 +93,7 @@ contract Allowance is Ownable2Step {
         return left < balance ? left : balance;
     }
 
-    // ---------------------------------------------------------------- owner
+    /* What only the owner may do. */
 
     /// @notice Sets how much of `token` the agent can draw in any `window` seconds, until `until` (0: no end).
     /// Earlier draws still count, so changing the limit never hands out a fresh one.
@@ -126,7 +126,7 @@ contract Allowance is Ownable2Step {
         revert CannotRenounce();
     }
 
-    // ------------------------------------------------------------- internal
+    /* Shared by both. */
 
     function _setAgent(address agent_) private {
         if (agent_ == owner()) revert AgentIsOwner();

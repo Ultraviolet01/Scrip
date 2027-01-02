@@ -1,59 +1,50 @@
 import { useState } from "react";
-import { Arrow } from "../icons.tsx";
-import type { Row } from "../model/view.ts";
-import { count, cut, exact, Head, KindPill, Money, Search, useDesk, when } from "../parts.tsx";
 import { exportCsv } from "../export.ts";
+import { Sign } from "../icons.tsx";
+import type { Row, View } from "../model/view.ts";
+import { amount, clock, count, exact, KindStamp, localDay, OnChain, Sheet, Title, useDesk } from "../parts.tsx";
 
-const TABS = { all: "All", auto: "Automatic", approved: "Approved", sending: "On its way", failed: "Failed", deposit: "Top-ups", change: "Your changes" } as const;
-const PAGE = 20;
-const MONTH = 30 * 86_400_000;
+const SHOW: [id: Row["kind"] | "all", text: string][] = [["all", "Everything"], ["auto", "Paid by itself"], ["approved", "Paid after your yes"], ["sending", "On its way"], ["failed", "Did not go through"], ["deposit", "Top-ups"], ["change", "Your changes"]];
+const STEP = 25, MONTH_MS = 30 * 86_400_000;
+
+/** The last month in a sentence. */
+function month(v: View): string {
+  const rows = v.history.filter((r) => v.now - r.at < MONTH_MS), paid = rows.filter((r) => r.kind === "auto" || r.kind === "approved");
+  if (!paid.length) return "Scrip has paid nobody in the last 30 days.";
+  const sums = (["USDC", "USDT"] as const).map((t) => [t, paid.filter((r) => r.token === t).reduce((n, r) => n + r.amount!, 0n)] as const).filter(([, n]) => n > 0n).map(([t, n]) => `${amount(n)} ${t}`).join(" and ");
+  const alone = paid.filter((r) => r.kind === "auto").length, no = rows.filter((r) => r.answer === "no").length;
+  return `In the last 30 days Scrip paid ${sums} in ${count(paid.length, "payment")}: ${alone} by itself, ${paid.length - alone} after your yes.${no ? ` You said no ${count(no, "time")}.` : ""}`;
+}
 
 export function Activity({ query }: { query: string }) {
   const { view: v, demo } = useDesk();
-  const [tab, setTab] = useState<keyof typeof TABS>("all");
-  const [q, setQ] = useState(query);
-  const [shown, setShown] = useState(PAGE);
-  const words = q.trim().toLowerCase();
-  const found = v.history.filter((r) => (tab === "all" || r.kind === tab) && (!words || `${r.what} ${r.detail} ${r.tx ?? ""}`.toLowerCase().includes(words)));
-  const month = v.history.filter((r) => v.now - r.at < MONTH);
-  const paid = month.filter((r) => r.kind === "auto" || r.kind === "approved");
-  const alone = paid.filter((r) => r.kind === "auto").length;
-  const no = month.filter((r) => r.answer === "no").length;
-  const pick = (t: keyof typeof TABS) => { setTab(t); setShown(PAGE); };
+  const [kind, setKind] = useState<(typeof SHOW)[number][0]>("all");
+  const [words, setWords] = useState(query);
+  const [most, setMost] = useState(STEP);
+  const wanted = words.trim().toLowerCase();
+  const found = v.history.filter((r) => (kind === "all" || kind === r.kind) && [r.what, r.detail, r.tx ?? ""].some((s) => s.toLowerCase().includes(wanted)));
+  const shown = found.slice(0, most), days = [...new Set(shown.map((r) => localDay(r.at)))];
   return (
     <>
-      <Head title="Activity" sub="Every move, and the rule it followed">
-        <Search value={query} onChange={setQ} />
-        <button className="btn" onClick={() => exportCsv(found)} disabled={!found.length}>Export CSV</button>
-      </Head>
-      <div className="four">
-        <div className="card pad"><span>Paid, last 30 days</span><Money n={paid.reduce((n: bigint, r: Row) => n + r.amount!, 0n)} token={new Set(paid.map((r) => r.token)).size > 1 ? "USDC and USDT" : paid[0]?.token ?? "USDC"} className="mid" /></div>
-        <div className="card pad"><span>Handled alone</span><div className="serif mid">{alone} of {paid.length}{paid.length > 0 && <small>{Math.round((alone / paid.length) * 100)}%</small>}</div></div>
-        <div className="card pad"><span>You approved</span><div className="serif mid">{paid.length - alone}{v.approvals.length > 0 && <small className="warn-t">{v.approvals.length} still open</small>}</div></div>
-        <div className="card pad"><span>You turned down</span><div className="serif mid">{no}</div></div>
+      <Title text="Activity" actions={<button disabled={!found.length} onClick={() => exportCsv(found)}>Save as CSV</button>}>{month(v)}</Title>
+      <div className="finder">
+        <label className="find"><Sign of="glass" /><input type="search" aria-label="Find a person, a payment or a transaction" placeholder="Find a person or a payment" value={words} onChange={(e) => setWords(e.target.value)} /></label>
+        <select aria-label="Show" value={kind} onChange={(e) => { setKind(e.target.value as typeof kind); setMost(STEP); }}>{SHOW.map(([id, text]) => <option key={id} value={id}>{text}</option>)}</select>
       </div>
-      <section className="card table-card">
-        <div className="table-top"><div className="seg" role="group" aria-label="Filter">{(Object.keys(TABS) as (keyof typeof TABS)[]).map((t) => <button key={t} className={tab === t ? "on" : ""} aria-pressed={tab === t} onClick={() => pick(t)}>{TABS[t]}</button>)}</div></div>
-        {found.length ? (
-          <table className="table log">
-            <thead><tr><th>When</th><th>What happened</th><th className="r">Amount</th><th>Outcome</th><th>Why</th><th>Proof</th></tr></thead>
-            <tbody>{found.slice(0, shown).map((r) => (
-              <tr key={r.key}>
-                <td className="nowrap quiet-t">{when(r.at)}</td>
-                <td className="what">{r.what}</td>
-                <td className="r num nowrap">{r.amount === undefined ? "" : `${exact(r.amount)} ${r.token}`}</td>
-                <td><KindPill row={r} /></td>
-                <td className="why-t">{r.detail}</td>
-                <td className="nowrap">{r.tx ? <a className="mono" href={`https://bscscan.com/tx/${r.tx}`} target="_blank" rel="noreferrer">{cut(r.tx)}<Arrow size={13} /></a> : r.kind === "auto" || r.kind === "approved" ? <span className="quiet-t">{demo ? "none, demo" : ""}</span> : ""}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        ) : <p className="empty">{words ? `Nothing matches "${q}".` : "Nothing here yet."}</p>}
-        {found.length > 0 && (
-          <div className="table-foot"><span>Showing {Math.min(shown, found.length)} of {count(found.length, "line")}</span>{shown < found.length && <button className="btn" onClick={() => setShown(shown + PAGE)}>Load more</button>}</div>
-        )}
-      </section>
-      <p className="fine">The proof link shows a private transfer on BNB Chain. It does not show who was paid or how much.</p>
+      {found.length > 0 && <Sheet>{days.map((d) => (
+        <section key={d} className="a-day">
+          <h2>{d.replace(/ (?=\S+$)/, "\u00a0")}</h2>
+          <ul className="entries">{shown.filter((r) => localDay(r.at) === d).map((r) => (
+            <li key={r.key}>
+              <time>{clock(r.at)}</time><b>{r.what}</b><span className="figure">{r.amount === undefined ? "" : `${exact(r.amount)} ${r.token}`}</span><KindStamp row={r} />
+              {r.kind !== "change" && <small>{r.detail}{r.tx && <>. <OnChain path={`tx/${r.tx}`} /></>}</small>}
+            </li>
+          ))}</ul>
+        </section>
+      ))}</Sheet>}
+      {!found.length && <Sheet><p className="nothing">{wanted ? `Nothing here has “${words.trim()}” in it.` : "Nothing here yet."}</p></Sheet>}
+      {found.length > most && <button className="centre" onClick={() => setMost(most + STEP)}>Show {Math.min(STEP, found.length - most)} more of {found.length}</button>}
+      <p className="small">{demo ? "In your own Scrip, each payment links to its transaction on BNB Chain." : "The link shows the transaction on BNB Chain."} There it is a private transfer, without the person or the amount.</p>
     </>
   );
 }

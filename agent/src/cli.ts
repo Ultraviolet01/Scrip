@@ -4,7 +4,7 @@
 import { randomBytes } from "node:crypto";
 import { parseArgs } from "node:util";
 import { startSdk, Wallet } from "@scrip/anoma";
-import { printable, toDay, type Repeat, type Token } from "@scrip/core";
+import { clean, toDay, type Repeat, type Token } from "@scrip/core";
 import { formatUnits, parseUnits } from "viem";
 import { openFile } from "./file.ts";
 import { deriveKeys, type Keys } from "./keys.ts";
@@ -62,11 +62,11 @@ const [command = "help", ...args] = positionals;
 const arg = (i: number, what: string) => args[i] ?? stop(`missing: ${what}`);
 
 function printReport(s: State, r: Report): void {
-  const name = (id: string) => printable(s.payees.find((p) => p.id === id)?.name ?? id);
+  const name = (id: string) => clean(s.payees.find((p) => p.id === id)?.name ?? id);
   console.log(`${new Date(r.at).toISOString().slice(0, 16)} UTC${r.live ? "" : ", preview: nothing was sent"}`);
   for (const d of r.decisions) console.log(`  ${d.action.toUpperCase().padEnd(6)} ${name(d.payeeId)}, ${show(d.amount)} ${d.token}, ${d.ref}\n         ${d.reasons.join("\n         ")}`);
   if (!r.decisions.length) console.log("  nothing is due");
-  for (const c of r.concerns) console.log(`  NOTE   ${printable(c)}`);
+  for (const c of r.concerns) console.log(`  NOTE   ${clean(c)}`);
   for (const x of r.short) console.log(`  SHORT  ${show(x.missing)} ${x.token} missing for the next 14 days; it runs out on ${x.on}`);
 }
 
@@ -103,7 +103,7 @@ async function main(): Promise<void> {
       case "review": case "approve": {
         const r = owner.review(vault.load(), arg(0, "payment"));
         const end = !r.schedule.end ? "no end" : "on" in r.schedule.end ? `until ${r.schedule.end.on}` : `${r.schedule.end.after} payments`;
-        console.log(`${printable(r.payee.name)}, ${show(r.schedule.amount)} ${r.schedule.token}, ${r.schedule.repeat} from ${r.schedule.start}, ${end}\n  to ${r.payee.address}`);
+        console.log(`${clean(r.payee.name)}, ${show(r.schedule.amount)} ${r.schedule.token}, ${r.schedule.repeat} from ${r.schedule.start}, ${end}\n  to ${r.payee.address}`);
         for (const w of r.warnings) console.log(`  CHECK  ${w}`);
         if (command === "review") return;
         if (!flag.yes) return console.log("Not approved yet. If this is right, run it again with --yes.");

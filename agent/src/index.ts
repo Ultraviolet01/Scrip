@@ -1,4 +1,5 @@
 export * from "./alerts.ts";
+export * from "./allowance.ts";
 export * from "./keys.ts";
 export * from "./mode.ts";
 export * from "./owner.ts";

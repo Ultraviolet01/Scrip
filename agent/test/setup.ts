@@ -54,6 +54,12 @@ export class FakeTreasury implements Treasury {
   #reach() {
     if (this.down) throw new Error("BNB Chain: no answer");
   }
+  locked = false;
+  rules = async () => {
+    this.#reach();
+    const limit = { cap: this.cap, window: this.window / 1000, until: 0 };
+    return { owner: "0x1111111111111111111111111111111111111111", agent: "0x2222222222222222222222222222222222222222", locked: this.locked, limits: { USDC: limit, USDT: limit } };
+  };
   held = async (t: Token) => (this.#reach(), this.contract[t]);
   wallet = async (t: Token) => (this.#reach(), this.purse[t]);
   bnb = 10n ** 18n;

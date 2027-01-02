@@ -307,6 +307,24 @@ test("a repeating payment over the limit still asks each time", async () => {
   assert.equal((await s.live()).decisions[0]!.action, "ask");
 });
 
+test("a change in the allowance contract ends up in the list of changes, once", async () => {
+  const s = await setup("2027-01-04");
+  assert.deepEqual((await s.live()).allowance!.limits.USDC, { cap: $(1000), window: 604_800, until: 0 });
+  const before = s.vault.load().log!.length;
+  s.treasury.locked = true;
+  s.treasury.cap = $(800);
+  await s.live(3);
+  assert.deepEqual(s.vault.load().log!.slice(before).map((l) => l.text), [
+    "The contract now lets Scrip take up to 800 USDC in any 7 days", "The contract now lets Scrip take up to 800 USDT in any 7 days", "The contract was locked: Scrip can take nothing from it",
+  ]);
+  s.treasury.down = true;
+  const r = await s.live();
+  assert.equal(r.allowance, undefined, "not known is not the same as no rules");
+  s.treasury.down = false;
+  await s.live();
+  assert.equal(s.vault.load().log!.length, before + 3);
+});
+
 test("the report says where the money is", async () => {
   const s = await setup();
   await s.agent.round({ live: false });
