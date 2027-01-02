@@ -13,7 +13,7 @@ Nothing on the public site can reach your own Scrip. If someone opens `/app` the
 
 ## The public site
 
-It is online at https://scrip-henna.vercel.app, and every push to `main` updates it.
+It is online at https://usescrip.vercel.app, and every push to `main` updates it.
 
 To host it yourself, import the repository in Vercel, or run `vercel` in its folder. There is nothing to set. On another host, build with `npm run build -w web`, serve `web/dist`, and send every path that is not a file to `index.html`.
 

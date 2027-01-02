@@ -2,7 +2,7 @@
 
 **Pay your team and suppliers without showing the world.** Add people and bills, set limits, and an agent pays them privately on BNB Chain through AnomaPay, once or on repeat.
 
-**[Website](https://scrip-henna.vercel.app)** · **[Try the demo](https://scrip-henna.vercel.app/demo)**, which runs in your browser with made-up people and money.
+**[Website](https://usescrip.vercel.app)** · **[Try the demo](https://usescrip.vercel.app/demo)**, which runs in your browser with made-up people and money.
 
 An entry for the BNB Chain Privacy Hackathon, AnomaPay track. The full plan is in [docs/PLAN.md](docs/PLAN.md).
 
@@ -16,7 +16,7 @@ Early. The agent, its rules, the contract that limits it, the AnomaPay client an
 | Allowance contract (`contracts/`) | Built and tested, not deployed, not audited |
 | AnomaPay client (`anoma/`) | Built and tested against a local stand-in. Not yet tried with the real service, which needs access from Heliax |
 | Agent (`agent/`) | Built and tested. Its BNB side is tested on a local copy of mainnet; its AnomaPay side only on the local stand-in |
-| Website, dashboard and in-browser demo (`web/`) | Built and tested. The website and demo are [online](https://scrip-henna.vercel.app). Your own dashboard is ready to host ([steps](docs/HOSTING.md)), not hosted yet |
+| Website, dashboard and in-browser demo (`web/`) | Built and tested. The website and demo are [online](https://usescrip.vercel.app). Your own dashboard is ready to host ([steps](docs/HOSTING.md)), not hosted yet |
 | Alerts on your phone, through Telegram | Built, checked against Telegram's documentation and tested against a local stand-in. Not yet tried with a real bot |
 | Invoice reading in the browser | Built and tested |
 | Invoice reading by Claude, for photos and scans (optional) | Built and tested against a local stand-in. Not yet tried with the real service |

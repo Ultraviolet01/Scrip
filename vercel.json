@@ -4,6 +4,9 @@
   "installCommand": "npm ci -w web --include-workspace-root",
   "buildCommand": "npm run build -w web",
   "outputDirectory": "web/dist",
+  "redirects": [
+    { "source": "/:path*", "has": [{ "type": "host", "value": "scrip-henna.vercel.app" }], "destination": "https://usescrip.vercel.app/:path*", "permanent": true }
+  ],
   "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }],
   "headers": [
     {
