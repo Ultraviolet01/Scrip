@@ -8,7 +8,8 @@ import { extractUserPublicKeys } from "@anomaorg/anoma-app-sdk";
 import { type Repeat, type Token } from "@scrip/core";
 import { Backend, Indexer, Wallet } from "@scrip/anoma";
 import { Fake, newWallet } from "../../anoma/test/fake.ts";
-import { Agent, deriveKeys, Vault, type Treasury } from "../src/index.ts";
+import { Agent, deriveKeys, type Treasury } from "../src/index.ts";
+import { openFile } from "../src/file.ts";
 import * as owner from "../src/owner.ts";
 
 export const $ = (n: number) => BigInt(Math.round(n * 1000)) * 10n ** 15n;
@@ -83,7 +84,7 @@ export async function setup(start = "2027-01-08", on = fake) {
   const keys = deriveKeys(secret);
   const wallet = await Wallet.open(keys.keyring());
   const path = join(dir, `${++files}.db`);
-  const vault = new Vault(path, keys.state);
+  const vault = openFile(path, keys.state);
   const treasury = new FakeTreasury(() => clock.now);
   on.onDeposit = treasury.onDeposit;
   const indexer = new Indexer({ url: on.url });

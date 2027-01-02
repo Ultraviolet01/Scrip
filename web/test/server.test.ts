@@ -6,13 +6,13 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { randomBytes } from "node:crypto";
-import { Vault } from "@scrip/agent";
+import { openFile } from "@scrip/agent/file";
 import { createApp } from "../server/app.ts";
 import { madeUpAddress } from "../src/model/demo.ts";
 
 const PASSWORD = "a long enough password";
 const dir = mkdtempSync(join(tmpdir(), "scrip-web-"));
-const vault = new Vault(join(dir, "s.db"), randomBytes(32));
+const vault = openFile(join(dir, "s.db"), randomBytes(32));
 let now = Date.parse("2027-01-04T12:00:00Z");
 mkdirSync(join(dir, "dist/assets"), { recursive: true });
 writeFileSync(join(dir, "dist/index.html"), "<p>page</p>");
@@ -135,4 +135,15 @@ test("broken and oversized requests are refused without details", async () => {
 
 test("a short password is not accepted", () => {
   assert.throws(() => createApp({ vault, password: "short", addresses: { pay: "", wallet: "" }, dist: dir }), /at least 16/);
+});
+
+test("a restart keeps you signed in, and a new password signs everyone out", async (t) => {
+  const again = async (password: string) => {
+    const other = createApp({ vault, password, addresses: { pay: "p", wallet: "w" }, now: () => now, guessMs: 1 });
+    await new Promise<void>((r) => other.listen(0, "127.0.0.1", r));
+    t.after(() => (other.close(), other.closeAllConnections()));
+    return (await fetch(`http://127.0.0.1:${(other.address() as AddressInfo).port}/api/view`, { headers: { Cookie: cookie } })).status;
+  };
+  assert.equal(await again(PASSWORD), 200);
+  assert.equal(await again("another long password"), 401);
 });

@@ -107,6 +107,12 @@ export interface State {
   before?: string[];
   /** Missing: alerts are off. */
   alerts?: AlertSettings;
+  /** A bot that waits for its owner to press Start. */
+  opening?: { token: string; bot: string; code: string; until: number };
+  /** Who is signed in to the dashboard: fingerprints only, and until when. */
+  sessions?: Record<string, number>;
+  /** Invoices Claude read on this day. */
+  reads?: { day: number; count: number };
   /** The owner's last changes, oldest first. */
   log?: Change[];
 }

@@ -1,7 +1,8 @@
 // The agent as a process of its own, for kill.test.ts to kill. Everything it asks goes through one address.
 
 import { Backend, Indexer, Wallet, type Chain } from "@scrip/anoma";
-import { Agent, deriveKeys, Vault, type Treasury } from "../src/index.ts";
+import { Agent, deriveKeys, type Treasury } from "../src/index.ts";
+import { openFile } from "../src/file.ts";
 
 const [url, path, secret, start, rounds] = process.argv.slice(2) as [string, string, string, string, string];
 const keys = deriveKeys(secret);
@@ -18,7 +19,7 @@ const remote = <T extends object>(name: string) =>
     },
   });
 
-const vault = new Vault(path, keys.state);
+const vault = openFile(path, keys.state);
 vault.becomeRunner();
 const agent = new Agent({
   vault, wallet: await Wallet.open(keys.keyring()), backend: new Backend({ url }), indexer: new Indexer({ url }), chain: remote<Chain>("chain"), treasury: remote<Treasury>("treasury"),

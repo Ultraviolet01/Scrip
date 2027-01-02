@@ -82,6 +82,7 @@ Allowance contract (BNB, public)  --capped release-->  Agent's wallet
 | AnomaPay's indexer | The key that finds incoming notes; it cannot spend or decrypt amounts |
 | The BNB Chain node we ask | Which private notes we check, so it can link those payments to us. Not who was paid or how much. A company can use its own node |
 | Scrip's server | Payees, schedules and the agent's key: it has to pay while the owner is offline. Stored encrypted |
+| Whoever hosts that server, such as Cloudflare | Stores only encrypted records, but the key is there too while Scrip runs, so a dishonest host could read them. The allowance limits what a stolen key can take |
 | Telegram, if the owner turns on alerts | That the company uses Scrip, and when it needs its owner. No names, amounts or reasons for payments |
 | Claude, the AI that can read photos of invoices | Nothing, unless the owner turns it on and sends that one invoice. All checks are plain code, and invoices with text are read in the browser |
 
@@ -101,7 +102,7 @@ Scrip is a new product. The README will list what came from [Keel](https://githu
 | 3 to 5 Jan | Allowance contract with tests. AnomaPay client | Only to test the client |
 | **5 Jan** | **Decision: is there access?** | |
 | 6 to 8 Jan | First real private payment on mainnet, a few dollars. Then a repeat of it | Yes |
-| 9 to 11 Jan | Hosting: the setup was built and tried locally on 1 Jan ([HOSTING.md](HOSTING.md)), and the website and demo went online on 2 Jan; the server needs the owner's OK | No |
+| 9 to 11 Jan | Hosting: the setup was built and tried locally on 1 Jan ([HOSTING.md](HOSTING.md)), and the website and demo went online on 2 Jan; the owner chose Cloudflare Workers for the private part, which was built and tried locally on 2 Jan and needs their OK to go online | No |
 | 12 to 13 Jan | The failure tests again, on the real service (built and passed on 1 Jan against the local stand-in: crash mid-payment, late runs, outages, low balance). Fixes | Yes |
 | 14 Jan | Video, X post, README, submit | No |
 | 15 Jan | Spare day | |

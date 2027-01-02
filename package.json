@@ -4,7 +4,7 @@
   "description": "Scrip: private payroll and bill payments on BNB Chain, once or on repeat",
   "type": "module",
   "engines": { "node": ">=22.18" },
-  "workspaces": ["core", "contracts", "anoma", "agent", "web"],
+  "workspaces": ["core", "contracts", "anoma", "agent", "web", "cloud"],
   "scripts": {
     "test": "npm test --workspaces",
     "typecheck": "npm run typecheck --workspaces",

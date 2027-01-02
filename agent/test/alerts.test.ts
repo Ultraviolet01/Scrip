@@ -5,7 +5,8 @@ import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
 import { addDays } from "@scrip/core";
-import { alertText, emptyState, openAlerts, stoppedAlert, Telegram, TelegramError, tell, toTell, Vault, type Alert, type State } from "../src/index.ts";
+import { alertText, emptyState, openAlerts, stoppedAlert, Telegram, TelegramError, tell, toTell, type Alert, type State } from "../src/index.ts";
+import { openFile } from "../src/file.ts";
 import * as owner from "../src/owner.ts";
 import { $, ana, at, DAY, dir, fake, HOUR, setup } from "./setup.ts";
 
@@ -134,7 +135,7 @@ test("the dashboard notices that the agent stopped", () => {
 
 let n = 0;
 const vaultWith = (s: State) => {
-  const v = new Vault(join(dir, `alerts${++n}.db`), randomBytes(32));
+  const v = openFile(join(dir, `alerts${++n}.db`), randomBytes(32));
   v.update((x) => void Object.assign(x, s));
   return v;
 };

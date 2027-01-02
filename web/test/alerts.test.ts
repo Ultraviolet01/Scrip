@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, beforeEach, test } from "node:test";
-import { Vault } from "@scrip/agent";
+import { openFile } from "@scrip/agent/file";
 import { emptyState, type State } from "@scrip/agent/records";
 import { alertDesk } from "../server/alerts.ts";
 import { createApp } from "../server/app.ts";
@@ -27,7 +27,7 @@ const telegram = createServer((req, res) => {
 });
 
 const dir = mkdtempSync(join(tmpdir(), "scrip-alerts-"));
-const vault = new Vault(join(dir, "s.db"), randomBytes(32));
+const vault = openFile(join(dir, "s.db"), randomBytes(32));
 let now = 0, app: Server, desk: ReturnType<typeof alertDesk>, url = "", Cookie = "";
 const post = (body: unknown, headers: Record<string, string> = { Cookie }) => fetch(`${url}/api/alerts`, { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
 const press = (code: string) => void bot.messages.push({ message: { chat: { id: 5, type: "private" }, text: `/start ${code}` } });

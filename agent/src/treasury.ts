@@ -1,9 +1,9 @@
 // The public side on BNB Chain: drawing the allowance and letting Permit2 move it.
 // Each call here that changes something costs BNB for gas.
 
-import { createPublicClient, createWalletClient, erc20Abi, http, maxUint256, parseAbi, type Address, type LocalAccount, type PublicClient, type Transport, type WalletClient } from "viem";
+import { createPublicClient, createWalletClient, erc20Abi, maxUint256, parseAbi, type Address, type LocalAccount, type PublicClient, type Transport, type WalletClient } from "viem";
 import { bsc } from "viem/chains";
-import { BNB } from "@scrip/anoma";
+import { BNB, node } from "@scrip/anoma";
 import type { Token } from "@scrip/core";
 
 const allowanceAbi = parseAbi([
@@ -43,8 +43,8 @@ export class BnbTreasury implements Treasury {
 
   /** Without an allowance contract, the agent uses only what is in its own wallet. */
   constructor(rpcUrl: string, account: LocalAccount, allowance?: Address) {
-    this.#read = createPublicClient({ chain: bsc, transport: http(rpcUrl) }) as PublicClient;
-    this.#write = createWalletClient({ chain: bsc, transport: http(rpcUrl), account });
+    this.#read = createPublicClient({ chain: bsc, transport: node(rpcUrl), pollingInterval: 3_000 }) as PublicClient;
+    this.#write = createWalletClient({ chain: bsc, transport: node(rpcUrl), pollingInterval: 3_000, account });
     this.#allowance = allowance;
     this.#me = account.address;
   }

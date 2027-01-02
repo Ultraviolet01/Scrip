@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test, type TestContext } from "node:test";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
-import { Vault } from "@scrip/agent";
+import { openFile } from "@scrip/agent/file";
 import { checks, fillIn, maskPayAddresses, readInvoice, type Draft } from "@scrip/core";
 import { createApp } from "../server/app.ts";
 import { claudeReader, ReadError, type Reader } from "../server/claude.ts";
@@ -123,7 +123,7 @@ test("every way Claude can fail is told in plain words, without what was sent", 
 });
 
 const dir = mkdtempSync(join(tmpdir(), "scrip-read-"));
-const vault = new Vault(join(dir, "s.db"), randomBytes(32));
+const vault = openFile(join(dir, "s.db"), randomBytes(32));
 after(() => (vault.close(), rmSync(dir, { recursive: true })));
 
 async function desk(t: TestContext, reader?: Reader) {
@@ -163,8 +163,11 @@ test("without a key Claude is not offered, and its failures reach the owner", as
 
 test("a day has a limit of readings", async (t) => {
   let count = 0;
+  vault.update((s) => void delete s.reads);
   const d = await desk(t, async () => (count++, { unsure: [] }));
   for (let i = 0; i < 100; i++) assert.equal((await d.read({ text: "x" })).status, 200);
   assert.equal((await d.read({ text: "x" })).status, 429);
+  const restarted = await desk(t, async () => (count++, { unsure: [] }));
+  assert.equal((await restarted.read({ text: "x" })).status, 429, "a restart does not start the day again");
   assert.equal(count, 100);
 });

@@ -1,0 +1,21 @@
+{
+  "name": "@scrip/cloud",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "npm run build --prefix ../web && wrangler dev",
+    "deploy": "npm run build --prefix ../web && wrangler deploy",
+    "test": "npm run build --prefix ../web && node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@anomaorg/arm-bindings": "2.0.0",
+    "@scrip/agent": "0.1.0",
+    "@scrip/anoma": "0.1.0",
+    "@scrip/web": "0.1.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

@@ -1,17 +1,16 @@
 // The dashboard's server: one owner, one password. It shows and changes the agent's records
 // and never sends money itself.
 
-import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { createReadStream, existsSync, readdirSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { extname, join } from "node:path";
 import { promisify } from "node:util";
-import type { Vault } from "@scrip/agent";
+import { TelegramError, type State, type Vault } from "@scrip/agent";
 import { toJson } from "@scrip/agent/records";
 import { act } from "../src/model/act.ts";
 import { checkReadRequest, MAX_FILE } from "../src/model/read.ts";
 import { view, type Addresses } from "../src/model/view.ts";
-import { TelegramError } from "@scrip/agent";
 import type { AlertDesk } from "./alerts.ts";
 import { ReadError, type Reader } from "./claude.ts";
 
@@ -26,7 +25,8 @@ const READS_A_DAY = 100;
 
 const TYPES: Record<string, string> = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".ico": "image/x-icon" };
 
-const HEADERS = {
+/** Sent with every page and answer. */
+export const HEADERS = {
   "Content-Security-Policy": "default-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; object-src 'none'",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
@@ -45,8 +45,8 @@ export interface AppOptions {
   vault: Vault;
   password: string;
   addresses: Addresses;
-  /** The built pages. */
-  dist: string;
+  /** The built pages. Left out where something else serves them. */
+  dist?: string;
   /** Has Claude read an invoice. Without it, that is not offered. */
   reader?: Reader;
   alerts?: AlertDesk;
@@ -54,26 +54,24 @@ export interface AppOptions {
   guessMs?: number;
 }
 
-const isLocal = (host: string | undefined) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host ?? "");
+export const isLocal = (host: string | undefined) => /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host ?? "");
 
 export function createApp({ vault, password, addresses, dist, reader, alerts, now = Date.now, guessMs = GUESS_MS }: AppOptions): Server {
   if (password.length < MIN_PASSWORD) throw new Error(`the dashboard password must be at least ${MIN_PASSWORD} characters`);
   const salt = randomBytes(16);
   const hash = (p: string) => promisify(scrypt)(p, salt, 32) as Promise<Buffer>;
   const right = hash(password);
-  // Only fingerprints are kept, and only in memory: a restart signs everyone out.
-  const sessions = new Map<string, number>();
-  const files = new Set(existsSync(dist) ? readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)) : []);
+  const files = new Set(dist && existsSync(dist) ? readdirSync(dist, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => join(f.parentPath, f.name)) : []);
   let guesses: Promise<unknown> = Promise.resolve();
   let waiting = 0;
-  let reads = { day: 0, count: 0 };
   const show = () => ({ ...view(vault.load(), now(), addresses), ...(reader ? { claude: true } : {}) });
 
-  const fingerprint = (token: string) => createHash("sha256").update(token).digest("hex");
+  // Only fingerprints are kept. They depend on the password, so a new password signs everyone out.
+  const fingerprint = (token: string) => createHmac("sha256", password).update(token).digest("hex");
   const tokenOf = (req: IncomingMessage) => /(?:^|;\s*)scrip=([A-Za-z0-9_-]{43})(?:;|$)/.exec(req.headers.cookie ?? "")?.[1];
   const signedIn = (req: IncomingMessage) => {
     const token = tokenOf(req);
-    return Boolean(token && (sessions.get(fingerprint(token)) ?? 0) > now());
+    return Boolean(token && (vault.load().sessions?.[fingerprint(token)] ?? 0) > now());
   };
   const cookie = (req: IncomingMessage, value: string, seconds: number) => `scrip=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${seconds}${isLocal(req.headers.host) ? "" : "; Secure"}`;
 
@@ -113,9 +111,11 @@ export function createApp({ vault, password, addresses, dist, reader, alerts, no
     });
     guesses = check.catch(() => {}).finally(() => waiting--);
     if (!(await check)) throw new Refused(401, "that password is not right");
-    for (const [k, until] of sessions) if (until <= now()) sessions.delete(k);
     const token = randomBytes(32).toString("base64url");
-    sessions.set(fingerprint(token), now() + SESSION_MS);
+    vault.update((s) => {
+      const open = Object.entries(s.sessions ?? {}).filter(([, until]) => until > now());
+      s.sessions = Object.fromEntries([...open, [fingerprint(token), now() + SESSION_MS]]);
+    });
     send(res, 200, { ok: true }, { "Set-Cookie": cookie(req, token, SESSION_MS / 1000) });
   }
 
@@ -136,12 +136,11 @@ export function createApp({ vault, password, addresses, dist, reader, alerts, no
     if (path === "/api/read" && req.method === "POST") {
       if (!reader) throw new Refused(404, "Claude is not set up on this server");
       const request = await body(req, MAX_FILE + 1000);
-      const day = Math.floor(now() / 86_400_000);
-      if (reads.day !== day) reads = { day, count: 0 };
-      if (reads.count >= READS_A_DAY) throw new Refused(429, `Claude has read ${READS_A_DAY} invoices today; more tomorrow`);
+      const day = Math.floor(now() / 86_400_000), count = (s: State) => (s.reads?.day === day ? s.reads.count : 0);
+      if (count(vault.load()) >= READS_A_DAY) throw new Refused(429, `Claude has read ${READS_A_DAY} invoices today; more tomorrow`);
       try {
         const checked = checkReadRequest(request);
-        reads.count++;
+        vault.update((s) => void (s.reads = { day, count: count(s) + 1 }));
         return send(res, 200, await reader(checked));
       } catch (e) {
         if (e instanceof ReadError) throw new Refused(502, e.message);
@@ -168,8 +167,10 @@ export function createApp({ vault, password, addresses, dist, reader, alerts, no
     }
     if (path === "/api/logout" && req.method === "POST") {
       const request = (await body(req)) as { everywhere?: unknown } | null;
-      if (request?.everywhere === true) sessions.clear();
-      else sessions.delete(fingerprint(tokenOf(req)!));
+      vault.update((s) => {
+        if (request?.everywhere === true) delete s.sessions;
+        else delete s.sessions?.[fingerprint(tokenOf(req)!)];
+      });
       return send(res, 200, { ok: true }, { "Set-Cookie": cookie(req, "", 0) });
     }
     throw new Refused(404, "there is nothing here");
@@ -178,8 +179,8 @@ export function createApp({ vault, password, addresses, dist, reader, alerts, no
   function page(path: string, req: IncomingMessage, res: ServerResponse): void {
     if (req.method !== "GET" && req.method !== "HEAD") throw new Refused(405, "only GET");
     // Served from a fixed list, so no path can reach outside it.
-    const wanted = join(dist, path);
-    const file = files.has(wanted) ? wanted : extname(path) ? undefined : join(dist, "index.html");
+    const wanted = join(dist ?? "", path);
+    const file = files.has(wanted) ? wanted : extname(path) ? undefined : join(dist ?? "", "index.html");
     if (!file || !files.has(file)) throw new Refused(404, files.size ? "there is nothing here" : "the pages are not built yet: run npm run web");
     res.writeHead(200, { ...HEADERS, "Content-Type": TYPES[extname(file)] ?? "application/octet-stream", "Cache-Control": path.startsWith("/assets/") ? "public, max-age=31536000, immutable" : "no-cache" });
     if (req.method === "HEAD") return void res.end();

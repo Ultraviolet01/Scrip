@@ -6,11 +6,14 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { chownSync, mkdirSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { agentMode, type Mode } from "@scrip/agent/mode";
 
 const AGAIN_MS = 60_000;
-const mode = process.env["SCRIP_AGENT"] || "off";
-if (!["off", "preview", "live"].includes(mode)) {
-  console.error("SCRIP_AGENT is off, preview (sends nothing) or live");
+let mode: Mode;
+try {
+  mode = agentMode(process.env["SCRIP_AGENT"]);
+} catch (e) {
+  console.error((e as Error).message);
   process.exit(1);
 }
 

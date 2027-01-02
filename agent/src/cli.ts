@@ -3,18 +3,16 @@
 
 import { randomBytes } from "node:crypto";
 import { parseArgs } from "node:util";
-import { Backend, BnbChain, Indexer, startSdk, Wallet, type Service } from "@scrip/anoma";
+import { startSdk, Wallet } from "@scrip/anoma";
 import { printable, toDay, type Repeat, type Token } from "@scrip/core";
-import { formatUnits, isAddress, parseUnits } from "viem";
-import { openAlerts } from "./alerts.ts";
-import { deriveKeys } from "./keys.ts";
+import { formatUnits, parseUnits } from "viem";
+import { openFile } from "./file.ts";
+import { deriveKeys, type Keys } from "./keys.ts";
 import { keepGoing } from "./loop.ts";
 import * as owner from "./owner.ts";
-import { Agent } from "./round.ts";
 import type { Report, State } from "./records.ts";
-import { Vault } from "./state.ts";
-import { tell } from "./telegram.ts";
-import { BnbTreasury } from "./treasury.ts";
+import { need, openAgent, restMs } from "./run.ts";
+import type { Vault } from "./state.ts";
 
 const HELP = `Scrip's agent. Nothing is sent without --live.
 
@@ -46,7 +44,6 @@ Settings are environment variables: SCRIP_SECRET, SCRIP_DB, SCRIP_ALLOWANCE, BSC
 ANOMA_BACKEND_URL, ANOMA_INDEXER_URL, ANOMA_HEADERS (JSON, for access keys).`;
 
 const env = (name: string) => process.env[name] || undefined;
-const need = (name: string) => env(name) ?? stop(`set ${name} first`);
 const stop = (message: string): never => {
   throw new Error(message);
 };
@@ -77,9 +74,9 @@ async function main(): Promise<void> {
   if (command === "help") return console.log(HELP);
   if (command === "secret") return console.log(randomBytes(32).toString("hex"));
 
-  const keys = deriveKeys(need("SCRIP_SECRET"));
+  const keys = deriveKeys(need(env, "SCRIP_SECRET"));
   await startSdk();
-  const vault = new Vault(env("SCRIP_DB") ?? "scrip.db", keys.state);
+  const vault = openFile(env("SCRIP_DB") ?? "scrip.db", keys.state);
   const change = (f: (s: State) => void) => {
     vault.update(f);
     console.log("done");
@@ -147,43 +144,16 @@ async function main(): Promise<void> {
   }
 }
 
-async function run(vault: Vault, keys: ReturnType<typeof deriveKeys>, live: boolean, once: boolean): Promise<void> {
-  const rpc = need("BSC_RPC_URL"), allowance = env("SCRIP_ALLOWANCE");
-  if (allowance && !isAddress(allowance)) return stop("SCRIP_ALLOWANCE is not an address");
-  const headers = env("ANOMA_HEADERS") ? (JSON.parse(env("ANOMA_HEADERS")!) as Record<string, string>) : undefined;
-  const service = (url: string): Service => ({ url, ...(headers ? { headers } : {}) });
+async function run(vault: Vault, keys: Keys, live: boolean, once: boolean): Promise<void> {
+  const round = await openAgent(vault, keys, env, once ? () => {} : console.log);
   vault.becomeRunner();
-  const agent = new Agent({
-    vault,
-    wallet: await Wallet.open(keys.keyring()),
-    backend: new Backend(service(need("ANOMA_BACKEND_URL"))),
-    indexer: new Indexer(service(need("ANOMA_INDEXER_URL"))),
-    chain: new BnbChain(rpc),
-    treasury: new BnbTreasury(rpc, keys.account, allowance as `0x${string}` | undefined),
-    account: keys.account,
-    timingKey: keys.timing,
-  });
-
-  const alert = async () => {
-    const now = Date.now(), failed = live && (await tell(vault, openAlerts(vault.load(), now), now));
-    if (failed) console.log(`an alert did not reach you: ${failed}`);
-  };
-
-  if (once) {
-    const report = await agent.round({ live });
-    await alert();
-    return printReport(vault.load(), report);
-  }
+  if (once) return printReport(vault.load(), await round(live));
   const quit = new AbortController();
   for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => quit.abort());
   vault.load(); // a wrong secret stops it here
   await keepGoing(quit.signal, async () => {
-    const r = await agent.round({ live });
-    // Logs may be kept by whoever hosts this, so they hold counts only. `status` has the details.
-    const count = (action: string) => r.decisions.filter((d) => d.action === action).length;
-    console.log(`${new Date(r.at).toISOString()} ${live ? "live" : "preview"}: ${count("pay")} to pay, ${count("ask")} to ask you, ${r.concerns.length} notes`);
-    await alert();
-    return vault.load().journal.some((t) => t.status === "sent") ? 60_000 : 5 * 60_000;
+    await round(live); // `status` has the details
+    return restMs(vault.load());
   });
 }
 

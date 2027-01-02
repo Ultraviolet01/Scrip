@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { Backend } from "@scrip/anoma";
 import { addDays } from "@scrip/core";
-import { Vault } from "../src/index.ts";
+import { openFile } from "../src/file.ts";
 import * as owner from "../src/owner.ts";
 import { $, ana, at, ben, dir, fake, HOUR, setup } from "./setup.ts";
 
@@ -260,7 +260,7 @@ test("records are encrypted, need the right secret, and take one agent at a time
   const { path } = s;
   const raw = readFileSync(path);
   for (const word of ["Ana Silva", "payees", ana.payAddress.slice(0, 20)]) assert.ok(!raw.includes(word));
-  const other = new Vault(path, new Uint8Array(32));
+  const other = openFile(path, new Uint8Array(32));
   assert.throws(() => other.load(), /wrong secret/);
   assert.throws(() => other.update(() => {}), /wrong secret/);
   assert.throws(() => s.vault.update((st) => { st.payees = []; throw new Error("stop"); }), /stop/);
@@ -269,7 +269,7 @@ test("records are encrypted, need the right secret, and take one agent at a time
   assert.throws(() => other.becomeRunner(), /already running/);
   other.close();
   s.vault.close();
-  const again = new Vault(path, s.keys.state);
+  const again = openFile(path, s.keys.state);
   again.becomeRunner();
   assert.equal(again.load().payees[0]!.name, "Ana Silva");
   again.close();

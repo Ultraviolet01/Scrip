@@ -100,5 +100,6 @@ export async function topUp(x: TopUp, free: Record<Token, bigint>, concerns: str
     const deposit = await buildDeposit({ id, token, amount, account: x.account, keyring: x.wallet.keyring, deadline });
     vault.update((st) => void st.deposits.push({ id, token, amount, nonce: deposit.permit.nonce, deadline, note: deposit.note, createdAt: now(), status: "sent" }));
     await backend.submit(deposit.parameters); // whatever happens now, the permit's nonce will tell
+    break; // the other token can wait a minute: some hosts allow few calls in one round
   }
 }

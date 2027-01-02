@@ -13,6 +13,7 @@ const executed = parseAbiItem("event ActionExecuted(bytes32 actionTreeRoot, byte
 /** Public nodes limit one search to a few thousand blocks. */
 const CHUNK = 5_000n;
 const MAX_CHUNKS = 60;
+const TOGETHER = 10;
 /** BNB Chain makes a block about every 0.45 seconds. Assuming fewer makes the search start early enough. */
 const SECONDS_PER_BLOCK = 0.4;
 
@@ -30,10 +31,13 @@ export interface Chain {
   outcome(t: { notes: Hex[]; outputs: Hex[]; since: number; txHash?: Hex }): Promise<Outcome>;
 }
 
+/** Questions asked together travel together: free clouds limit how many calls one round may make. */
+export const node = (rpcUrl: string) => http(rpcUrl, { batch: { batchSize: 20 } });
+
 export class BnbChain implements Chain {
   readonly client: PublicClient;
   constructor(rpcUrl: string) {
-    this.client = createPublicClient({ chain: bsc, transport: http(rpcUrl) }) as PublicClient;
+    this.client = createPublicClient({ chain: bsc, transport: node(rpcUrl) }) as PublicClient;
   }
 
   /**
@@ -67,16 +71,16 @@ export class BnbChain implements Chain {
     }
     const back = BigInt(Math.ceil((Math.max(0, Date.now() - since) / 1000 + 120) / SECONDS_PER_BLOCK));
     const from = head > back ? head - back : 0n;
-    let to = head;
-    for (let i = 0; i < MAX_CHUNKS && to >= from; i++) {
-      const start = to - from >= CHUNK ? to - CHUNK + 1n : from;
-      try {
-        const found = judge(await this.client.getLogs({ address: BNB.adapter, event: executed, strict: true, fromBlock: start, toBlock: to }));
+    const parts: { fromBlock: bigint; toBlock: bigint }[] = [];
+    for (let to = head; parts.length < MAX_CHUNKS && to >= from; to -= CHUNK) parts.push({ fromBlock: to - from >= CHUNK ? to - CHUNK + 1n : from, toBlock: to });
+    // The newest first, and several in one call.
+    for (let i = 0; i < parts.length; i += TOGETHER) {
+      const answers = await Promise.allSettled(parts.slice(i, i + TOGETHER).map((p) => this.client.getLogs({ address: BNB.adapter, event: executed, strict: true, ...p })));
+      for (const a of answers) {
+        if (a.status === "rejected") return { state: "unclear" }; // most free nodes keep only recent history
+        const found = judge(a.value);
         if (found) return found;
-      } catch {
-        break; // most free nodes keep only recent history
       }
-      to = start - 1n;
     }
     return { state: "unclear" };
   }

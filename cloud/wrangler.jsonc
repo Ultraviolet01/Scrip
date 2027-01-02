@@ -1,0 +1,29 @@
+// One company's own Scrip on Cloudflare Workers. Steps in docs/HOSTING.md.
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "scrip",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-29",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+
+  // "off", then "preview", which sends nothing, and only then "live".
+  "vars": { "SCRIP_AGENT": "off" },
+
+  // The object that holds the records. Cloudflare runs exactly one of it, so nothing is paid twice.
+  "durable_objects": { "bindings": [{ "name": "SCRIP", "class_name": "Scrip" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Scrip"] }],
+
+  // Wakes the agent every minute. It decides itself whether there is something to do.
+  "triggers": { "crons": ["* * * * *"] },
+
+  // The built pages. The worker answers first, to add the security headers.
+  "assets": { "directory": "../web/dist", "binding": "PAGES", "run_worker_first": true, "html_handling": "none", "not_found_handling": "none" },
+
+  // Our own lines hold counts only. Cloudflare's lines about each visit would hold more, so they stay off.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+
+  // AnomaPay's SDK looks for its WebAssembly next to itself. worker.ts hands it over instead.
+  "define": { "import.meta.url": "\"file:///scrip/worker.js\"" }
+}

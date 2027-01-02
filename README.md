@@ -16,7 +16,8 @@ Early. The agent, its rules, the contract that limits it, the AnomaPay client an
 | Allowance contract (`contracts/`) | Built and tested, not deployed, not audited |
 | AnomaPay client (`anoma/`) | Built and tested against a local stand-in. Not yet tried with the real service, which needs access from Heliax |
 | Agent (`agent/`) | Built and tested. Its BNB side is tested on a local copy of mainnet; its AnomaPay side only on the local stand-in |
-| Website, dashboard and in-browser demo (`web/`) | Built and tested. The website and demo are [online](https://usescrip.vercel.app). Your own dashboard is ready to host ([steps](docs/HOSTING.md)), not hosted yet |
+| Website, dashboard and in-browser demo (`web/`) | Built and tested. The website and demo are [online](https://usescrip.vercel.app). Your own dashboard is not hosted yet |
+| Your own Scrip on Cloudflare Workers (`cloud/`) | Built and tested in Cloudflare's runtime on a local computer, with power cuts in the middle of payments. Not online yet ([steps](docs/HOSTING.md)) |
 | Alerts on your phone, through Telegram | Built, checked against Telegram's documentation and tested against a local stand-in. Not yet tried with a real bot |
 | Invoice reading in the browser | Built and tested |
 | Invoice reading by Claude, for photos and scans (optional) | Built and tested against a local stand-in. Not yet tried with the real service |
@@ -78,7 +79,7 @@ npm run web                    # then open http://127.0.0.1:4700/app
 - Add people and payments, approve or turn down, change limits, pause everything, see what was paid and when money runs out, and export it all to a spreadsheet.
 - Each approval shows why Scrip asks and what it checked. If something looks like a scam, you must confirm you checked with the payee before you can approve.
 - The dashboard changes the agent's records and never sends money itself. The agent runs separately.
-- It answers only on your own computer unless you set `HOST`. To reach it from elsewhere, put it behind https; it refuses to sign in without it. Whoever has the password can approve payments. [Hosting](docs/HOSTING.md) has a ready setup that runs the dashboard and the agent on one small server.
+- It answers only on your own computer unless you set `HOST`. To reach it from elsewhere, put it behind https; it refuses to sign in without it. Whoever has the password can approve payments. [Hosting](docs/HOSTING.md) has a ready setup that runs the dashboard and the agent together on Cloudflare Workers.
 - It loads nothing from other sites, not even fonts, so no one else learns that you use it.
 - **Settings** has your company's name (only you see it), light or dark colours, alerts, signing out on every device, an export of everything Scrip did, and what it is connected to. Spending limits are under **Rules**.
 

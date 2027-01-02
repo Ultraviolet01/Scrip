@@ -4,6 +4,7 @@
 !package-lock.json
 !core
 !contracts/package.json
+!cloud/package.json
 !anoma
 !agent
 !web

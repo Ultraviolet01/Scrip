@@ -103,12 +103,13 @@ export class Agent {
 
     const s = vault.load();
     const short: Report["short"] = [], upcoming: Report["upcoming"] = [], money: NonNullable<Report["money"]> = {};
+    const coming = free && (await attempt("adding up your money", () => arriving(top)));
     for (const token of TOKENS) {
       const settling = s.journal.some((t) => (t.status === "sent" || t.status === "prepared") && t.items[0]?.token === token);
-      const m = free && (await attempt("adding up your money", async (): Promise<Money> => {
-        const coming = (await arriving(top)).filter((d) => d.token === token && d.status === "landed").reduce((n, d) => n + d.amount, 0n);
+      const m = coming && (await attempt("adding up your money", async (): Promise<Money> => {
+        const arrived = coming.filter((d) => d.token === token && d.status === "landed").reduce((n, d) => n + d.amount, 0n);
         const [wallet, contract, drawable] = await Promise.all([treasury.wallet(token), treasury.held(token), treasury.available(token)]);
-        return { private: free![token], arriving: coming, wallet, contract, drawable, settling };
+        return { private: free![token], arriving: arrived, wallet, contract, drawable, settling };
       }));
       if (m) money[token] = m;
       const funds = m ? m.private + m.arriving + m.wallet + m.contract : 0n;
