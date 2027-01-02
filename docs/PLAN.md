@@ -101,7 +101,7 @@ Scrip is a new product. The README will list what came from [Keel](https://githu
 | 3 to 5 Jan | Allowance contract with tests. AnomaPay client | Only to test the client |
 | **5 Jan** | **Decision: is there access?** | |
 | 6 to 8 Jan | First real private payment on mainnet, a few dollars. Then a repeat of it | Yes |
-| 9 to 11 Jan | Hosting: the setup was built and tried locally on 1 Jan ([HOSTING.md](HOSTING.md)); putting it online needs the owner's OK | No |
+| 9 to 11 Jan | Hosting: the setup was built and tried locally on 1 Jan ([HOSTING.md](HOSTING.md)), and the website and demo went online on 2 Jan; the server needs the owner's OK | No |
 | 12 to 13 Jan | The failure tests again, on the real service (built and passed on 1 Jan against the local stand-in: crash mid-payment, late runs, outages, low balance). Fixes | Yes |
 | 14 Jan | Video, X post, README, submit | No |
 | 15 Jan | Spare day | |

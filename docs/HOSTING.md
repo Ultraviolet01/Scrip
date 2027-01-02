@@ -13,7 +13,9 @@ Nothing on the public site can reach your own Scrip. If someone opens `/app` the
 
 ## The public site
 
-Import the repository in Vercel, or run `vercel` in its folder. There is nothing to set. On another host, build with `npm run build -w web`, serve `web/dist`, and send every path that is not a file to `index.html`.
+It is online at https://scrip-henna.vercel.app, and every push to `main` updates it.
+
+To host it yourself, import the repository in Vercel, or run `vercel` in its folder. There is nothing to set. On another host, build with `npm run build -w web`, serve `web/dist`, and send every path that is not a file to `index.html`.
 
 ## Your own Scrip
 
@@ -58,4 +60,4 @@ Leave out the ones you do not have yet: with the agent off, only the first two a
 
 ## What was tried
 
-On 1 January 2027, on a local computer: the image was built and run with 512 MB of memory, of which it used about 185. Records survive a new container. A killed agent is started again after about a minute while the dashboard stays up. A wrong secret, a missing one and a mistyped `SCRIP_AGENT` each stop it with a clear message. Fly.io's own tool accepts `fly.toml`, and Vercel's own tool builds the public site from `vercel.json`. Neither has been put online yet.
+On 1 January 2027, on a local computer: the image was built and run with 512 MB of memory, of which it used about 185. Records survive a new container. A killed agent is started again after about a minute while the dashboard stays up. A wrong secret, a missing one and a mistyped `SCRIP_AGENT` each stop it with a clear message. Fly.io's own tool accepts `fly.toml`, and Vercel's own tool builds the public site from `vercel.json`. The public site went online on 2 January 2027. The server has not been put online yet.
